@@ -14,7 +14,7 @@ import {
 import {
   ChevronLeft, ChevronRight, RefreshCw, Search, AlertCircle,
   Link2, Link2Off, Settings, FileDown, ArrowUp, ArrowDown, ArrowUpDown,
-  PencilLine, History, Paperclip, FileCheck, Upload,
+  PencilLine, History, Paperclip, FileCheck, Upload, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
@@ -656,12 +656,27 @@ export default function ContasAReceberPage() {
 
   // ── Cards (Sicoob + NFs sem boleto correspondente + Cargas entregues sem boleto/NF) ──
   const cards = [
-    { label: "Vencidos (R$)",        value: cardsData?.vencidos   ?? 0, color: "text-red-600"     },
-    { label: "Vencem hoje (R$)",      value: cardsData?.vencemHoje ?? 0, color: "text-orange-500"  },
-    { label: "A vencer (R$)",         value: cardsData?.aVencer    ?? 0, color: "text-blue-600"    },
-    { label: "Recebidos (R$)",        value: cardsData?.recebidos  ?? 0, color: "text-emerald-600" },
-    { label: intervaloAtivo || filtroCnpj !== "todos" ? "Total do filtro (R$)" : "Total do período (R$)", value: cardsData?.total ?? 0, color: "text-foreground",  highlight: true },
+    { key: "vencidos",   label: "Vencidos (R$)",        value: cardsData?.vencidos   ?? 0, color: "text-red-600"     },
+    { key: "vencemHoje", label: "Vencem hoje (R$)",      value: cardsData?.vencemHoje ?? 0, color: "text-orange-500"  },
+    { key: "aVencer",    label: "A vencer (R$)",         value: cardsData?.aVencer    ?? 0, color: "text-blue-600"    },
+    { key: "recebidos",  label: "Recebidos (R$)",        value: cardsData?.recebidos  ?? 0, color: "text-emerald-600" },
+    { key: "total",      label: intervaloAtivo || filtroCnpj !== "todos" ? "Total do filtro (R$)" : "Total do período (R$)", value: cardsData?.total ?? 0, color: "text-foreground",  highlight: true },
   ];
+  // Ao clicar num card: lista do que compõe aquele valor (NFs, boletos e cargas)
+  const [cardAberto, setCardAberto] = useState<string | null>(null);
+  const itensCard = ((cardsData as any)?.detalhes ?? []).filter((d: any) =>
+    cardAberto === "total" ? d.card !== "semPrevisao" : d.card === cardAberto);
+  const somaCard = itensCard.reduce((s: number, d: any) => s + Number(d.valor || 0), 0);
+  const tituloCard = cardAberto === "semPrevisao" ? "NFs em aberto sem previsão de pagamento" : cards.find((c) => c.key === cardAberto)?.label.replace(" (R$)", "") ?? "";
+  const ORIGEM: Record<string, { l: string; cls: string }> = {
+    boleto: { l: "Boleto", cls: "bg-blue-100 text-blue-800" },
+    nf: { l: "NF", cls: "bg-emerald-100 text-emerald-800" },
+    carga: { l: "Carga", cls: "bg-amber-100 text-amber-800" },
+  };
+  const SITUACAO: Record<string, { l: string; cls: string }> = {
+    vencidos: { l: "Vencido", cls: "text-red-600" }, vencemHoje: { l: "Vence hoje", cls: "text-orange-500" },
+    aVencer: { l: "A vencer", cls: "text-blue-600" }, recebidos: { l: "Recebido", cls: "text-emerald-600" }, semPrevisao: { l: "Sem previsão", cls: "text-muted-foreground" },
+  };
 
   return (
     <div className="p-4 md:p-6 space-y-5">
@@ -814,18 +829,96 @@ export default function ContasAReceberPage() {
       {/* Cards de resumo (boletos + NFs sem boleto + cargas), no mesmo filtro das tabelas */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         {cards.map(c => (
-          <div key={c.label} className={`rounded-lg border bg-card p-4 ${(c as any).highlight ? "border-primary/40 bg-primary/5" : ""}`}>
+          <button type="button" key={c.label} onClick={() => setCardAberto(c.key)} title="Clique para ver o que compõe este valor"
+            className={`rounded-lg border bg-card p-4 text-left transition hover:shadow-md hover:border-primary/50 ${(c as any).highlight ? "border-primary/40 bg-primary/5" : ""}`}>
             <p className="text-xs text-muted-foreground mb-1">{c.label}</p>
             <p className={`text-lg font-bold ${c.color}`}>{fmtMoeda(c.value)}</p>
-          </div>
+          </button>
         ))}
       </div>
       {cardsData && cardsData.semPrevisao.qtd > 0 && (
         <p className="text-xs text-muted-foreground -mt-3">
-          {cardsData.semPrevisao.qtd} NF(s) em aberto sem previsão de pagamento ({fmtMoeda(cardsData.semPrevisao.valor)}) não entram nos cards acima.
+          {cardsData.semPrevisao.qtd} NF(s) em aberto sem previsão de pagamento ({fmtMoeda(cardsData.semPrevisao.valor)}) não entram nos cards acima.{" "}
+          <button type="button" className="underline" onClick={() => setCardAberto("semPrevisao")}>Ver quais</button>
         </p>
       )}
       {cardsData?.error && <p className="text-xs text-red-600 -mt-3">Cards: {cardsData.error}</p>}
+
+      <Dialog open={!!cardAberto} onOpenChange={(v) => !v && setCardAberto(null)}>
+        <DialogContent showCloseButton={false} className="z-[70] flex flex-col overflow-hidden gap-3 p-4 pt-[max(1rem,env(safe-area-inset-top))] h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 sm:h-auto sm:max-h-[90dvh] sm:w-full sm:max-w-[min(1200px,94vw)] sm:rounded-lg sm:border sm:p-6">
+          <DialogHeader className="text-left">
+            <div className="flex items-start justify-between gap-2">
+              <DialogTitle className="text-base leading-snug sm:text-lg">{tituloCard} · {fmtMoeda(somaCard)}</DialogTitle>
+              <button type="button" onClick={() => setCardAberto(null)} aria-label="Fechar"
+                className="flex h-10 shrink-0 items-center gap-1 rounded-lg border px-3 text-sm font-medium active:bg-muted">
+                <X className="h-4 w-4" /> Fechar
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {itensCard.length} item(ns) · {intervaloAtivo ? `emissão de ${fmtData(dataDe)} a ${fmtData(dataAte)}` : `${MESES[mes - 1]}/${ano}`}
+              {filtroCnpj !== "todos" ? " · destinatário filtrado" : ""}{pesquisa ? ` · pesquisa "${pesquisa}"` : ""}
+            </p>
+          </DialogHeader>
+          {/* Celular: um cartão por item */}
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto sm:hidden">
+            {itensCard.map((d: any, i: number) => (
+              <div key={i} className="rounded-lg border p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${ORIGEM[d.fonte]?.cls}`}>{ORIGEM[d.fonte]?.l}</span>
+                    <p className="mt-1 text-sm font-medium">{d.documento ?? "-"}</p>
+                    <p className="truncate text-xs text-muted-foreground">{d.nome ?? "-"}</p>
+                  </div>
+                  <p className="shrink-0 text-sm font-bold">{fmtMoeda(d.valor)}</p>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs">
+                  <span className={d.card === "vencidos" ? "font-medium text-red-600" : "text-muted-foreground"}>Venc.: {d.vencimento ? fmtData(d.vencimento) : "—"}</span>
+                  {d.pagoEm && <span className="text-emerald-700">Pago em {fmtData(d.pagoEm)}</span>}
+                  {cardAberto === "total" && <span className={`font-medium ${SITUACAO[d.card]?.cls}`}>{SITUACAO[d.card]?.l}</span>}
+                </div>
+              </div>
+            ))}
+            {itensCard.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhum item neste card</p>}
+          </div>
+          {itensCard.length > 0 && (
+            <div className="flex justify-between rounded-lg bg-muted px-3 py-2 text-sm font-semibold sm:hidden"><span>Total ({itensCard.length})</span><span>{fmtMoeda(somaCard)}</span></div>
+          )}
+          <div className="hidden min-h-0 flex-1 overflow-auto rounded border sm:block">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-muted text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2">Origem</th><th className="px-3 py-2">Documento</th><th className="px-3 py-2">Destinatário</th>
+                  <th className="px-3 py-2">Venc./Previsão</th><th className="px-3 py-2">Pago em</th>
+                  {cardAberto === "total" && <th className="px-3 py-2">Situação</th>}
+                  <th className="px-3 py-2 text-right">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {itensCard.map((d: any, i: number) => (
+                  <tr key={i} className="border-t">
+                    <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs ${ORIGEM[d.fonte]?.cls}`}>{ORIGEM[d.fonte]?.l}</span></td>
+                    <td className="px-3 py-2 whitespace-nowrap">{d.documento ?? "-"}</td>
+                    <td className="px-3 py-2">{d.nome ?? "-"}</td>
+                    <td className={`px-3 py-2 whitespace-nowrap ${d.card === "vencidos" ? "text-red-600 font-medium" : ""}`}>{d.vencimento ? fmtData(d.vencimento) : "—"}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{d.pagoEm ? fmtData(d.pagoEm) : "—"}</td>
+                    {cardAberto === "total" && <td className={`px-3 py-2 whitespace-nowrap text-xs font-medium ${SITUACAO[d.card]?.cls}`}>{SITUACAO[d.card]?.l}</td>}
+                    <td className="px-3 py-2 text-right whitespace-nowrap font-medium">{fmtMoeda(d.valor)}</td>
+                  </tr>
+                ))}
+                {itensCard.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">Nenhum item neste card</td></tr>}
+              </tbody>
+              {itensCard.length > 0 && (
+                <tfoot className="sticky bottom-0 bg-muted font-semibold">
+                  <tr><td className="px-3 py-2" colSpan={cardAberto === "total" ? 6 : 5}>Total</td><td className="px-3 py-2 text-right">{fmtMoeda(somaCard)}</td></tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+          <p className="hidden text-[11px] text-muted-foreground sm:block">
+            Boleto entra pelo vencimento; NF sem boleto pela previsão de pagamento (em aberto) ou pela data em que foi paga; carga pela entrega + prazo do comprador.
+          </p>
+        </DialogContent>
+      </Dialog>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b">

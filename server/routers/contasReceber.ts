@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ensureBuyerPriceOverride, precoDaCarga } from "../utils/precoCarga";
 import { router } from "../_core/trpc";
 import { moduleProcedure } from "./permissions";
-import { calcularCards, soDigitos, type ItemReceber } from "../utils/contasReceberResumo";
+import { calcularCards, classificarItem, soDigitos, type ItemReceber } from "../utils/contasReceberResumo";
 
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -56,9 +56,13 @@ export const contasReceberRouter = router({
         else { where.push(`data_vencimento LIKE ?`); params.push(`${prefixo}%`); }
         if (cnpj) { where.push(`${SQL_DIGITOS("cnpj_pagador")} = ?`); params.push(cnpj); }
         if (input.pesquisa) { where.push(`(nome_pagador LIKE ? OR cnpj_pagador LIKE ?)`); params.push(`%${input.pesquisa}%`, `%${input.pesquisa}%`); }
-        const [rows] = (await db.$client.execute(`SELECT situacao, data_vencimento, valor FROM sicoob_boletos WHERE ${where.join(" AND ")}`, params)) as any;
+        const [rows] = (await db.$client.execute(`SELECT * FROM sicoob_boletos WHERE ${where.join(" AND ")}`, params)) as any;
         for (const r of rows as any[]) {
-          itens.push({ fonte: "boleto", valor: num(r.valor), recebido: r.situacao === 3, cancelado: r.situacao === 2, vencimento: dia(r.data_vencimento) || null });
+          itens.push({
+            fonte: "boleto", valor: num(r.valor), recebido: r.situacao === 3, cancelado: r.situacao === 2, vencimento: dia(r.data_vencimento) || null,
+            documento: `Boleto ${r.seu_numero || r.nosso_numero}${r.nf_referente ? ` · NF ${r.nf_referente}` : ""}`,
+            nome: r.nome_pagador ?? null, cnpj: r.cnpj_pagador ?? null, emissao: r.data_emissao ? dia(r.data_emissao) : null, pagoEm: r.data_pagamento ? dia(r.data_pagamento) : null,
+          });
         }
       } catch (e: any) { erros.push(`Boletos: ${e.message}`); }
 
@@ -71,7 +75,8 @@ export const contasReceberRouter = router({
         if (cnpj) { where.push(`${SQL_DIGITOS("nf.cnpj_destinatario")} = ?`); params.push(cnpj); }
         if (input.pesquisa) { where.push(`(nf.nome_destinatario LIKE ? OR nf.cnpj_destinatario LIKE ? OR nf.numero_nota LIKE ?)`); params.push(`%${input.pesquisa}%`, `%${input.pesquisa}%`, `%${input.pesquisa}%`); }
         const [rows] = (await db.$client.execute(
-          `SELECT nf.valor_total, nf.status_nf_interno, nf.data_pagamento_confirmado, nf.data_previsao_pagamento
+          `SELECT nf.valor_total, nf.status_nf_interno, nf.data_pagamento_confirmado, nf.data_previsao_pagamento,
+                  nf.numero_nota, nf.nome_destinatario, nf.cnpj_destinatario, nf.data_emissao
            FROM notas_fiscais nf
            LEFT JOIN sicoob_boletos sb ON sb.nf_referente = nf.numero_nota AND sb.cnpj_pagador = nf.cnpj_destinatario
            WHERE ${where.join(" AND ")}`, params)) as any;
@@ -83,7 +88,11 @@ export const contasReceberRouter = router({
             if (pago && !String(r.data_pagamento_confirmado ?? "").startsWith(prefixo)) continue;
             if (!pago && !String(r.data_previsao_pagamento ?? "").startsWith(prefixo)) continue;
           }
-          itens.push({ fonte: "nf", valor: num(r.valor_total), recebido: pago, cancelado, vencimento: r.data_previsao_pagamento ? dia(r.data_previsao_pagamento) : null });
+          itens.push({
+            fonte: "nf", valor: num(r.valor_total), recebido: pago, cancelado, vencimento: r.data_previsao_pagamento ? dia(r.data_previsao_pagamento) : null,
+            documento: `NF ${r.numero_nota ?? "-"}`, nome: r.nome_destinatario ?? null, cnpj: r.cnpj_destinatario ?? null,
+            emissao: r.data_emissao ? dia(r.data_emissao) : null, pagoEm: r.data_pagamento_confirmado ? dia(r.data_pagamento_confirmado) : null,
+          });
         }
       } catch (e: any) { erros.push(`NFs: ${e.message}`); }
 
@@ -110,11 +119,20 @@ export const contasReceberRouter = router({
           const peso = parseFloat(r.weight_net_kg || r.weight_out_kg || "0");
           const volume = parseFloat(r.volume_m3 || "0");
           const quantidade = r.unit === "m3" ? volume : peso / 1000;
-          itens.push({ fonte: "carga", valor: quantidade * precoDaCarga(r), recebido: !!r.buyer_paid_at, cancelado: false, vencimento });
+          itens.push({
+            fonte: "carga", valor: Math.round(quantidade * precoDaCarga(r) * 100) / 100, recebido: !!r.buyer_paid_at, cancelado: false, vencimento,
+            documento: `Carga${r.invoice_number ? ` · NF ${r.invoice_number}` : ""} (entregue ${entrega.split("-").reverse().join("/")})`,
+            nome: r.destino_nome ?? null, cnpj: r.cnpj_cpf ?? null, emissao: entrega, pagoEm: r.buyer_paid_at ? dia(r.buyer_paid_at) : null,
+          });
         }
       } catch (e: any) { erros.push(`Cargas: ${e.message}`); }
 
-      return { ...calcularCards(itens, hoje, input.statusFiltro), error: erros.length ? erros.join(" | ") : null };
+      // lista de cada card (abre ao clicar no card)
+      const detalhes = itens
+        .map((it) => ({ ...it, card: classificarItem(it, hoje, input.statusFiltro) }))
+        .filter((it) => it.card)
+        .sort((a, b) => String(a.vencimento ?? "").localeCompare(String(b.vencimento ?? "")));
+      return { ...calcularCards(itens, hoje, input.statusFiltro), detalhes, error: erros.length ? erros.join(" | ") : null };
     }),
 
   // ── Destinatários disponíveis para o filtro (NFs + boletos + compradores), por CNPJ ──
