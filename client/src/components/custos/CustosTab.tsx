@@ -4,7 +4,6 @@ import { Fragment, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/_core/hooks/useAuth";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChevronLeft, ChevronRight, FileDown, RefreshCw, Upload, Paperclip, Plus, Search, Undo2, Ban, Trash2, CheckCircle2, CornerUpLeft, ChevronDown } from "lucide-react";
@@ -110,14 +109,13 @@ export default function CustosTab() {
     }
     if (confirm("Cancelar só este gasto? Ele sai dos totais, mas pode ser restaurado.")) alterar.mutate({ id: i.id, status: "cancelado" });
   };
-  // Exclusão definitiva: só administrador, e não vale para pedágios do extrato (para esses, Cancelar)
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  // Exclusão definitiva
   const excluirMut = trpc.custos.excluir.useMutation({
     onSuccess: (r) => { utils.custos.listar.invalidate(); toast.success(r.excluidos > 1 ? `${r.excluidos} lançamentos excluídos` : "Gasto excluído"); },
     onError: (e) => toast.error(e.message),
   });
-  const podeExcluir = (i: any) => isAdmin && i.origem !== "extrato_pedagio";
+  // Todos com acesso a Contas a Pagar podem excluir (o servidor também confere o acesso ao módulo)
+  const podeExcluir = (_i: any) => true;
   const excluir = (i: any) => {
     if (!confirm(`Excluir DEFINITIVAMENTE "${i.descricao}" (${moeda(i.valor)})?\n\nIsso não pode ser desfeito. Se você só quer tirar dos totais, use "Cancelar".`)) return;
     const serie = !!i.serieId && confirm("Este gasto se repete todo mês. Excluir também os próximos meses que ainda não foram pagos?\n\nOK = este e os próximos\nCancelar = só este");
@@ -222,7 +220,7 @@ export default function CustosTab() {
                   <TableRow key={i.id} className={cancelado ? "opacity-50" : i.conferencia === "devolvido" ? "bg-red-50/60" : ""}>
                     <CelulaEdit ativo={ed(i, "dataVencimento")} tipo="data" valor={i.dataVencimento ?? i.dataCompetencia} onSave={(v: any) => salvarCampo(i, "dataVencimento", v)} className="whitespace-nowrap">{dataBR(i.dataVencimento ?? i.dataCompetencia)}</CelulaEdit>
                     <CelulaEdit ativo={ed(i, "dataPagamento")} tipo="data" valor={i.status === "pago" ? i.dataPagamento : ""} onSave={(v: any) => salvarCampo(i, "dataPagamento", v)} className="whitespace-nowrap">{i.status === "pago" ? <span className="text-emerald-700">{dataBR(i.dataPagamento)}</span> : "-"}</CelulaEdit>
-                    <TableCell className="max-w-72">
+                    <TableCell className="min-w-56 max-w-80 whitespace-normal break-words">
                       <button type="button" className="text-left hover:underline" onClick={() => !cancelado && setForm({ open: true, item: i })}>
                         <span className={cancelado ? "line-through" : "font-medium"}>{i.descricao}</span>
                       </button>
@@ -236,7 +234,7 @@ export default function CustosTab() {
                         <p className="mt-1 text-xs text-red-700">Corrigir: {i.conferenciaObs}</p>
                       )}
                     </TableCell>
-                    <CelulaEdit ativo={ed(i, "observacoes")} tipo="texto" valor={i.observacoes} onSave={(v: any) => salvarCampo(i, "observacoes", v)} className="max-w-48 truncate">{i.observacoes || "-"}</CelulaEdit>
+                    <CelulaEdit ativo={ed(i, "observacoes")} tipo="texto" valor={i.observacoes} onSave={(v: any) => salvarCampo(i, "observacoes", v)} className="min-w-32 max-w-56 whitespace-normal break-words"><span className="line-clamp-2" title={i.observacoes || ""}>{i.observacoes || "-"}</span></CelulaEdit>
                     <CelulaEdit ativo={ed(i, "nfNumero")} tipo="texto" valor={i.nfNumero} onSave={(v: any) => salvarCampo(i, "nfNumero", v)} className="whitespace-nowrap">{i.nfNumero || "-"}</CelulaEdit>
                     <CelulaEdit ativo={ed(i, "tipo")} tipo="select" opcoes={opGrupo} valor={i.tipo} onSave={(v: any) => salvarCampo(i, "tipo", v)} className="whitespace-nowrap">{i.tipo === "fixo" ? "Despesas Fixas" : "Despesas Variáveis"}</CelulaEdit>
                     <CelulaEdit ativo={ed(i, "centroCusto")} tipo="select" opcoes={opCentros} valor={i.centroCusto ?? ""} onSave={(v: any) => salvarCampo(i, "centroCusto", v)} className="whitespace-nowrap">{i.centroCusto || <span className="text-gray-400">definir</span>}</CelulaEdit>
@@ -422,7 +420,7 @@ export default function CustosTab() {
           <Button variant="outline" size="icon" onClick={() => navMes(1)} aria-label="Próximo mês"><ChevronRight className="h-4 w-4" /></Button>
         </div>
         <div className="flex gap-2">
-        {podeConferir && <Button variant="outline" size="sm" className="gap-1" disabled={atualizarPedagios.isPending} onClick={() => atualizarPedagios.mutate({ mes, ano })}><RefreshCw className={`h-4 w-4 ${atualizarPedagios.isPending ? "animate-spin" : ""}`} /> <span className="hidden sm:inline">Atualizar pedágios</span></Button>}
+        {false && podeConferir && <Button variant="outline" size="sm" className="gap-1" disabled={atualizarPedagios.isPending} onClick={() => atualizarPedagios.mutate({ mes, ano })}><RefreshCw className={`h-4 w-4 ${atualizarPedagios.isPending ? "animate-spin" : ""}`} /> <span className="hidden sm:inline">Atualizar pedágios</span></Button>}
         {podeConferir && <Button variant="outline" size="sm" className="gap-1" onClick={() => setImportando(true)}><Upload className="h-4 w-4" /> <span className="hidden sm:inline">Importar planilha</span></Button>}
         <Button variant="outline" size="sm" className="gap-1" onClick={exportar}><FileDown className="h-4 w-4" /> <span className="hidden sm:inline">Excel</span></Button>
         </div>

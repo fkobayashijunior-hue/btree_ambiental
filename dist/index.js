@@ -27327,6 +27327,11 @@ function ensureTables2(db) {
           user_id INT PRIMARY KEY
         )
       `);
+      const [feito] = await db.$client.execute(`SELECT 1 FROM custo_config WHERE chave = 'pedagio_extrato_cancelados'`);
+      if (!feito.length) {
+        await db.$client.execute(`UPDATE custo_lancamentos SET status = 'cancelado' WHERE origem = 'extrato_pedagio' AND status <> 'cancelado'`);
+        await db.$client.execute(`INSERT IGNORE INTO custo_config (chave, valor) VALUES ('pedagio_extrato_cancelados', NOW())`);
+      }
       const [cnt] = await db.$client.execute(`SELECT COUNT(*) AS n FROM custo_categorias`);
       if (Number(cnt[0]?.n ?? 0) === 0) {
         for (const c of CATEGORIAS_PADRAO) {
@@ -27343,8 +27348,10 @@ function ensureTables2(db) {
   }
   return ensurePromise3;
 }
+var PEDAGIO_DO_EXTRATO = false;
 var ultimaSync = /* @__PURE__ */ new Map();
 async function sincronizarPedagios(db, ini, fim, forcar = false) {
+  if (!PEDAGIO_DO_EXTRATO) return 0;
   const chaveCache2 = `${ini}|${fim}`;
   if (!forcar && Date.now() - (ultimaSync.get(chaveCache2) ?? 0) < 6e4) return 0;
   ultimaSync.set(chaveCache2, Date.now());
@@ -28433,6 +28440,35 @@ var custosRouter = router({
     const ini = new Date(Date.UTC(input.ano, input.mes - 12, 1)).toISOString().slice(0, 10);
     return { criados: await sincronizarPedagios(db, ini, fim, true) };
   }),
+  // Pedágios que vieram do extrato, por mês (para excluir em massa)
+  pedagiosExtrato: adminProcedure.query(async () => {
+    const db = await getDbOrThrow2();
+    await ensureTables2(db);
+    const [rows2] = await db.$client.execute(
+      `SELECT DATE_FORMAT(data_competencia, '%Y-%m') AS mes, COUNT(*) AS qtd, SUM(valor) AS total
+       FROM custo_lancamentos WHERE origem = 'extrato_pedagio' GROUP BY mes ORDER BY mes DESC`
+    );
+    return rows2.map((r) => ({ mes: String(r.mes), qtd: Number(r.qtd), total: Math.round(Number(r.total ?? 0) * 100) / 100 }));
+  }),
+  excluirPedagiosExtrato: adminProcedure.input(z49.object({ mes: z49.string().regex(/^\d{4}-\d{2}$/).nullable() })).mutation(async ({ input, ctx }) => {
+    const db = await getDbOrThrow2();
+    await ensureTables2(db);
+    let params = [];
+    if (input.mes) {
+      const [a, m] = input.mes.split("-").map(Number);
+      params = [`${input.mes}-01`, new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10)];
+    }
+    const filtro = input.mes ? `AND data_competencia BETWEEN ? AND ?` : "";
+    const [rows2] = await db.$client.execute(`SELECT * FROM custo_lancamentos WHERE origem = 'extrato_pedagio' ${filtro}`, params);
+    for (const r of rows2) {
+      await db.$client.execute(
+        `INSERT INTO custo_exclusoes (lancamento_id, dados_json, excluido_por, excluido_por_nome) VALUES (?, ?, ?, ?)`,
+        [r.id, JSON.stringify(r), ctx.user.id ?? null, ctx.user.name ?? null]
+      );
+    }
+    await db.$client.execute(`DELETE FROM custo_lancamentos WHERE origem = 'extrato_pedagio' ${filtro}`, params);
+    return { excluidos: rows2.length };
+  }),
   pedagioConfig: moduleProcedure(SLUG2).query(async () => {
     const db = await getDbOrThrow2();
     await ensureTables2(db);
@@ -28459,15 +28495,14 @@ var custosRouter = router({
     );
     return { atualizados: Number(res.affectedRows ?? 0) };
   }),
-  // Exclusão DEFINITIVA (só administrador). Antes de apagar, guarda uma cópia do lançamento em custo_exclusoes.
-  // Pedágios vindos do extrato não se excluem (voltariam na próxima atualização): para esses, use Cancelar.
-  excluir: adminProcedure.input(z49.object({ id: z49.number().int().positive(), serie: z49.boolean().optional() })).mutation(async ({ input, ctx }) => {
+  // Exclusão DEFINITIVA (quem tem acesso a Contas a Pagar). Antes de apagar, guarda uma cópia do lançamento em custo_exclusoes.
+  excluir: moduleProcedure(SLUG2).input(z49.object({ id: z49.number().int().positive(), serie: z49.boolean().optional() })).mutation(async ({ input, ctx }) => {
     const db = await getDbOrThrow2();
     await ensureTables2(db);
     const [rows2] = await db.$client.execute(`SELECT * FROM custo_lancamentos WHERE id = ?`, [input.id]);
     const reg = rows2[0];
     if (!reg) throw new TRPCError38({ code: "NOT_FOUND", message: "Lan\xE7amento n\xE3o encontrado" });
-    if (reg.origem === "extrato_pedagio") {
+    if (reg.origem === "extrato_pedagio" && PEDAGIO_DO_EXTRATO) {
       throw new TRPCError38({ code: "BAD_REQUEST", message: "Ped\xE1gios do extrato n\xE3o podem ser exclu\xEDdos (voltariam na pr\xF3xima atualiza\xE7\xE3o). Use Cancelar." });
     }
     let alvo = [reg];
@@ -29852,28 +29887,31 @@ init_trpc();
 init_permissions();
 
 // server/utils/contasReceberResumo.ts
+function classificarItem(it, hoje, status = "todos") {
+  if (it.cancelado || status === "cancelado") return null;
+  if (it.recebido) return status === "em_aberto" ? null : "recebidos";
+  if (status === "pago") return null;
+  if (!it.vencimento) return "semPrevisao";
+  if (it.vencimento < hoje) return "vencidos";
+  if (it.vencimento === hoje) return "vencemHoje";
+  return "aVencer";
+}
 var r25 = (n) => Math.round(n * 100) / 100;
 function calcularCards(itens, hoje, status = "todos") {
   let vencidos = 0, vencemHoje = 0, aVencer = 0, recebidos = 0;
   const semPrevisao = { qtd: 0, valor: 0 };
   const porFonte = { boleto: 0, nf: 0, carga: 0 };
   for (const it of itens) {
-    if (it.cancelado) continue;
-    if (status === "cancelado") continue;
-    if (it.recebido) {
-      if (status === "em_aberto") continue;
-      recebidos += it.valor;
-      porFonte[it.fonte] += it.valor;
-      continue;
-    }
-    if (status === "pago") continue;
-    if (!it.vencimento) {
+    const card = classificarItem(it, hoje, status);
+    if (!card) continue;
+    if (card === "semPrevisao") {
       semPrevisao.qtd++;
       semPrevisao.valor += it.valor;
       continue;
     }
-    if (it.vencimento < hoje) vencidos += it.valor;
-    else if (it.vencimento === hoje) vencemHoje += it.valor;
+    if (card === "recebidos") recebidos += it.valor;
+    else if (card === "vencidos") vencidos += it.valor;
+    else if (card === "vencemHoje") vencemHoje += it.valor;
     else aVencer += it.valor;
     porFonte[it.fonte] += it.valor;
   }
@@ -29944,9 +29982,20 @@ var contasReceberRouter = router({
         where.push(`(nome_pagador LIKE ? OR cnpj_pagador LIKE ?)`);
         params.push(`%${input.pesquisa}%`, `%${input.pesquisa}%`);
       }
-      const [rows2] = await db.$client.execute(`SELECT situacao, data_vencimento, valor FROM sicoob_boletos WHERE ${where.join(" AND ")}`, params);
+      const [rows2] = await db.$client.execute(`SELECT * FROM sicoob_boletos WHERE ${where.join(" AND ")}`, params);
       for (const r of rows2) {
-        itens.push({ fonte: "boleto", valor: num5(r.valor), recebido: r.situacao === 3, cancelado: r.situacao === 2, vencimento: dia(r.data_vencimento) || null });
+        itens.push({
+          fonte: "boleto",
+          valor: num5(r.valor),
+          recebido: r.situacao === 3,
+          cancelado: r.situacao === 2,
+          vencimento: dia(r.data_vencimento) || null,
+          documento: `Boleto ${r.seu_numero || r.nosso_numero}${r.nf_referente ? ` \xB7 NF ${r.nf_referente}` : ""}`,
+          nome: r.nome_pagador ?? null,
+          cnpj: r.cnpj_pagador ?? null,
+          emissao: r.data_emissao ? dia(r.data_emissao) : null,
+          pagoEm: r.data_pagamento ? dia(r.data_pagamento) : null
+        });
       }
     } catch (e) {
       erros.push(`Boletos: ${e.message}`);
@@ -29970,7 +30019,8 @@ var contasReceberRouter = router({
         params.push(`%${input.pesquisa}%`, `%${input.pesquisa}%`, `%${input.pesquisa}%`);
       }
       const [rows2] = await db.$client.execute(
-        `SELECT nf.valor_total, nf.status_nf_interno, nf.data_pagamento_confirmado, nf.data_previsao_pagamento
+        `SELECT nf.valor_total, nf.status_nf_interno, nf.data_pagamento_confirmado, nf.data_previsao_pagamento,
+                  nf.numero_nota, nf.nome_destinatario, nf.cnpj_destinatario, nf.data_emissao
            FROM notas_fiscais nf
            LEFT JOIN sicoob_boletos sb ON sb.nf_referente = nf.numero_nota AND sb.cnpj_pagador = nf.cnpj_destinatario
            WHERE ${where.join(" AND ")}`,
@@ -29983,7 +30033,18 @@ var contasReceberRouter = router({
           if (pago && !String(r.data_pagamento_confirmado ?? "").startsWith(prefixo)) continue;
           if (!pago && !String(r.data_previsao_pagamento ?? "").startsWith(prefixo)) continue;
         }
-        itens.push({ fonte: "nf", valor: num5(r.valor_total), recebido: pago, cancelado, vencimento: r.data_previsao_pagamento ? dia(r.data_previsao_pagamento) : null });
+        itens.push({
+          fonte: "nf",
+          valor: num5(r.valor_total),
+          recebido: pago,
+          cancelado,
+          vencimento: r.data_previsao_pagamento ? dia(r.data_previsao_pagamento) : null,
+          documento: `NF ${r.numero_nota ?? "-"}`,
+          nome: r.nome_destinatario ?? null,
+          cnpj: r.cnpj_destinatario ?? null,
+          emissao: r.data_emissao ? dia(r.data_emissao) : null,
+          pagoEm: r.data_pagamento_confirmado ? dia(r.data_pagamento_confirmado) : null
+        });
       }
     } catch (e) {
       erros.push(`NFs: ${e.message}`);
@@ -30015,12 +30076,24 @@ var contasReceberRouter = router({
         const peso = parseFloat(r.weight_net_kg || r.weight_out_kg || "0");
         const volume = parseFloat(r.volume_m3 || "0");
         const quantidade = r.unit === "m3" ? volume : peso / 1e3;
-        itens.push({ fonte: "carga", valor: quantidade * precoDaCarga(r), recebido: !!r.buyer_paid_at, cancelado: false, vencimento });
+        itens.push({
+          fonte: "carga",
+          valor: Math.round(quantidade * precoDaCarga(r) * 100) / 100,
+          recebido: !!r.buyer_paid_at,
+          cancelado: false,
+          vencimento,
+          documento: `Carga${r.invoice_number ? ` \xB7 NF ${r.invoice_number}` : ""} (entregue ${entrega.split("-").reverse().join("/")})`,
+          nome: r.destino_nome ?? null,
+          cnpj: r.cnpj_cpf ?? null,
+          emissao: entrega,
+          pagoEm: r.buyer_paid_at ? dia(r.buyer_paid_at) : null
+        });
       }
     } catch (e) {
       erros.push(`Cargas: ${e.message}`);
     }
-    return { ...calcularCards(itens, hoje, input.statusFiltro), error: erros.length ? erros.join(" | ") : null };
+    const detalhes = itens.map((it) => ({ ...it, card: classificarItem(it, hoje, input.statusFiltro) })).filter((it) => it.card).sort((a, b) => String(a.vencimento ?? "").localeCompare(String(b.vencimento ?? "")));
+    return { ...calcularCards(itens, hoje, input.statusFiltro), detalhes, error: erros.length ? erros.join(" | ") : null };
   }),
   // ── Destinatários disponíveis para o filtro (NFs + boletos + compradores), por CNPJ ──
   destinatarios: moduleProcedure("contas-a-receber").query(async () => {

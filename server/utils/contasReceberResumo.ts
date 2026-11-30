@@ -9,7 +9,26 @@ export type ItemReceber = {
   cancelado: boolean;
   /** YYYY-MM-DD: vencimento (boleto/carga) ou previsão de pagamento (NF). null = sem previsão */
   vencimento: string | null;
+  // Detalhes para a lista que abre ao clicar no card (opcionais)
+  documento?: string | null;
+  nome?: string | null;
+  cnpj?: string | null;
+  emissao?: string | null;
+  pagoEm?: string | null;
 };
+
+export type CardItem = "vencidos" | "vencemHoje" | "aVencer" | "recebidos" | "semPrevisao";
+
+/** Em qual card o item entra (null = fora dos cards: cancelado ou excluído pelo filtro de status). */
+export function classificarItem(it: ItemReceber, hoje: string, status: StatusFiltro = "todos"): CardItem | null {
+  if (it.cancelado || status === "cancelado") return null;
+  if (it.recebido) return status === "em_aberto" ? null : "recebidos";
+  if (status === "pago") return null;
+  if (!it.vencimento) return "semPrevisao";
+  if (it.vencimento < hoje) return "vencidos";
+  if (it.vencimento === hoje) return "vencemHoje";
+  return "aVencer";
+}
 
 export type StatusFiltro = "todos" | "em_aberto" | "pago" | "cancelado";
 
@@ -32,21 +51,13 @@ export function calcularCards(itens: ItemReceber[], hoje: string, status: Status
   const porFonte = { boleto: 0, nf: 0, carga: 0 };
 
   for (const it of itens) {
-    if (it.cancelado) continue;          // cancelado/baixado nunca entra nos totais
-    if (status === "cancelado") continue; // filtro "cancelado": cards zerados
-    if (it.recebido) {
-      if (status === "em_aberto") continue;
-      recebidos += it.valor;
-      porFonte[it.fonte] += it.valor;
-      continue;
-    }
-    if (status === "pago") continue;
-    if (!it.vencimento) {
-      semPrevisao.qtd++; semPrevisao.valor += it.valor;
-      continue;
-    }
-    if (it.vencimento < hoje) vencidos += it.valor;
-    else if (it.vencimento === hoje) vencemHoje += it.valor;
+    // cancelado/baixado nunca entra; o filtro de status tira o que não for do tipo escolhido
+    const card = classificarItem(it, hoje, status);
+    if (!card) continue;
+    if (card === "semPrevisao") { semPrevisao.qtd++; semPrevisao.valor += it.valor; continue; }
+    if (card === "recebidos") recebidos += it.valor;
+    else if (card === "vencidos") vencidos += it.valor;
+    else if (card === "vencemHoje") vencemHoje += it.valor;
     else aVencer += it.valor;
     porFonte[it.fonte] += it.valor;
   }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Pencil, Trash2 } from "lucide-react";
@@ -174,10 +175,49 @@ function PedagioPlanta() {
   );
 }
 
+// Pedágios que vieram do extrato (importação desligada): excluir em massa, por mês ou todos. Só administrador.
+function PedagiosExtrato() {
+  const { isAdmin } = usePermissions();
+  const utils = trpc.useUtils();
+  const q = trpc.custos.pedagiosExtrato.useQuery(undefined, { enabled: isAdmin });
+  const excluir = trpc.custos.excluirPedagiosExtrato.useMutation({
+    onSuccess: (r) => { toast.success(`${r.excluidos} pedágio(s) do extrato excluído(s)`); utils.custos.pedagiosExtrato.invalidate(); utils.custos.listar.invalidate(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const meses = q.data ?? [];
+  if (!isAdmin || meses.length === 0) return null;
+  const nomeMes = (m: string) => { const [a, mm] = m.split("-"); return `${mm}/${a}`; };
+  const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const pedir = (mes: string | null, qtd: number, total: number) => {
+    const alvo = mes ? `de ${nomeMes(mes)}` : "de TODOS os meses";
+    if (confirm(`Excluir definitivamente ${qtd} pedágio(s) do extrato ${alvo} (${moeda(total)})?\n\nNão dá para desfazer pela tela (fica só uma cópia de segurança no banco). O extrato do banco não é alterado.`)) excluir.mutate({ mes });
+  };
+  const totQtd = meses.reduce((s, m) => s + m.qtd, 0);
+  const totVal = meses.reduce((s, m) => s + m.total, 0);
+  return (
+    <section className="space-y-2">
+      <div>
+        <h2 className="text-lg font-semibold">Pedágios que vieram do extrato</h2>
+        <p className="text-sm text-gray-500">A importação automática das TAGs foi desligada: os pedágios agora são lançados à mão. Estes vieram do extrato antes e já estão <b>cancelados</b> (fora dos totais). Se quiser, exclua de vez.</p>
+      </div>
+      <div className="divide-y rounded-lg border">
+        {meses.map((m) => (
+          <div key={m.mes} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+            <span>{nomeMes(m.mes)} · {m.qtd} pedágio(s) · {moeda(m.total)}</span>
+            <Button size="sm" variant="outline" className="h-8 text-red-700" disabled={excluir.isPending} onClick={() => pedir(m.mes, m.qtd, m.total)}>Excluir</Button>
+          </div>
+        ))}
+      </div>
+      <Button variant="outline" className="text-red-700" disabled={excluir.isPending} onClick={() => pedir(null, totQtd, totVal)}>Excluir todos ({totQtd})</Button>
+    </section>
+  );
+}
+
 export default function CadastrosCustosTab() {
   return (
     <div className="space-y-8">
-      <PedagioPlanta />
+      {/* Pedágios agora são lançados à mão: a planta padrão do extrato não é mais usada */}
+      <PedagiosExtrato />
       <Conferentes />
       <Categorias />
       <Cartoes />

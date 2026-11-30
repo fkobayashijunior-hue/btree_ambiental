@@ -993,14 +993,18 @@ export default function VehicleControlPage() {
 
       {/* Sheet de cadastro/edição */}
       <Sheet open={isOpen} onOpenChange={(v) => { setIsOpen(v); if (!v) resetForm(); }}>
-        <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
-          <SheetHeader className="mb-4">
-            <SheetTitle className="text-emerald-800">
+        <SheetContent side="right" showClose={false} onOpenAutoFocus={(e) => e.preventDefault()} className="z-[70] w-full gap-0 overflow-y-auto overflow-x-hidden sm:max-w-lg">
+          <SheetHeader className="sticky top-0 z-10 flex shrink-0 flex-row items-center justify-between gap-2 border-b bg-background px-4 py-2.5">
+            <SheetTitle className="text-lg">
               {editingId ? "Editar Registro" : "Novo Registro de Veículo"}
             </SheetTitle>
+            <button type="button" onClick={() => { setIsOpen(false); resetForm(); }} aria-label="Fechar"
+              className="flex h-10 shrink-0 items-center gap-1 rounded-lg border px-3 text-sm font-medium text-gray-700 active:bg-gray-100">
+              <X className="h-4 w-4" /> Fechar
+            </button>
           </SheetHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-4 pb-8">
+          <form onSubmit={handleSubmit} className="space-y-4 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
             <div>
               <Label>Equipamento *</Label>
               <select

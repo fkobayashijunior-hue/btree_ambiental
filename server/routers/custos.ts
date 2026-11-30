@@ -150,6 +150,12 @@ function ensureTables(db: any): Promise<void> {
           user_id INT PRIMARY KEY
         )
       `);
+      // Pedágios do extrato desligados: cancela UMA vez os que já tinham entrado (marca em custo_config para não repetir).
+      const [feito] = (await db.$client.execute(`SELECT 1 FROM custo_config WHERE chave = 'pedagio_extrato_cancelados'`)) as any;
+      if (!(feito as any[]).length) {
+        await db.$client.execute(`UPDATE custo_lancamentos SET status = 'cancelado' WHERE origem = 'extrato_pedagio' AND status <> 'cancelado'`);
+        await db.$client.execute(`INSERT IGNORE INTO custo_config (chave, valor) VALUES ('pedagio_extrato_cancelados', NOW())`);
+      }
       // O "Grupo" é o próprio Fixo/Variável; o Centro de Custo é escolhido em cada gasto, na conferência.
       const [cnt] = (await db.$client.execute(`SELECT COUNT(*) AS n FROM custo_categorias`)) as any;
       if (Number((cnt as any[])[0]?.n ?? 0) === 0) {
@@ -167,8 +173,11 @@ function ensureTables(db: any): Promise<void> {
 
 // Pedágios (TAG) vêm do extrato do banco: um lançamento por débito "TAG.*", sem digitação. Idempotente (extrato_id é único).
 // Já entram conferidos (vieram do banco) e na planta padrão configurada (ou sem planta, até alguém atribuir).
+// DESLIGADO (2026-11): os pedágios passaram a ser lançados à mão em Contas a Pagar. Para voltar a puxar do extrato, troque para true.
+const PEDAGIO_DO_EXTRATO = false;
 const ultimaSync = new Map<string, number>();
 async function sincronizarPedagios(db: any, ini: string, fim: string, forcar = false): Promise<number> {
+  if (!PEDAGIO_DO_EXTRATO) return 0;
   const chaveCache = `${ini}|${fim}`;
   if (!forcar && Date.now() - (ultimaSync.get(chaveCache) ?? 0) < 60_000) return 0;
   ultimaSync.set(chaveCache, Date.now());
@@ -1128,6 +1137,40 @@ export const custosRouter = router({
       return { criados: await sincronizarPedagios(db, ini, fim, true) };
     }),
 
+  // Pedágios que vieram do extrato, por mês (para excluir em massa)
+  pedagiosExtrato: adminProcedure.query(async () => {
+    const db = await getDbOrThrow();
+    await ensureTables(db);
+    const [rows] = (await db.$client.execute(
+      `SELECT DATE_FORMAT(data_competencia, '%Y-%m') AS mes, COUNT(*) AS qtd, SUM(valor) AS total
+       FROM custo_lancamentos WHERE origem = 'extrato_pedagio' GROUP BY mes ORDER BY mes DESC`
+    )) as any;
+    return (rows as any[]).map((r) => ({ mes: String(r.mes), qtd: Number(r.qtd), total: Math.round(Number(r.total ?? 0) * 100) / 100 }));
+  }),
+
+  excluirPedagiosExtrato: adminProcedure
+    .input(z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/).nullable() })) // null = todos
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDbOrThrow();
+      await ensureTables(db);
+      // por intervalo de datas (comparar o texto do DATE_FORMAT dá "Illegal mix of collations" neste banco)
+      let params: string[] = [];
+      if (input.mes) {
+        const [a, m] = input.mes.split("-").map(Number);
+        params = [`${input.mes}-01`, new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10)];
+      }
+      const filtro = input.mes ? `AND data_competencia BETWEEN ? AND ?` : "";
+      const [rows] = (await db.$client.execute(`SELECT * FROM custo_lancamentos WHERE origem = 'extrato_pedagio' ${filtro}`, params)) as any;
+      for (const r of rows as any[]) {
+        await db.$client.execute(
+          `INSERT INTO custo_exclusoes (lancamento_id, dados_json, excluido_por, excluido_por_nome) VALUES (?, ?, ?, ?)`,
+          [r.id, JSON.stringify(r), ctx.user.id ?? null, (ctx.user as any).name ?? null]
+        );
+      }
+      await db.$client.execute(`DELETE FROM custo_lancamentos WHERE origem = 'extrato_pedagio' ${filtro}`, params);
+      return { excluidos: (rows as any[]).length };
+    }),
+
   pedagioConfig: moduleProcedure(SLUG).query(async () => {
     const db = await getDbOrThrow();
     await ensureTables(db);
@@ -1161,9 +1204,8 @@ export const custosRouter = router({
       return { atualizados: Number((res as any).affectedRows ?? 0) };
     }),
 
-  // Exclusão DEFINITIVA (só administrador). Antes de apagar, guarda uma cópia do lançamento em custo_exclusoes.
-  // Pedágios vindos do extrato não se excluem (voltariam na próxima atualização): para esses, use Cancelar.
-  excluir: adminProcedure
+  // Exclusão DEFINITIVA (quem tem acesso a Contas a Pagar). Antes de apagar, guarda uma cópia do lançamento em custo_exclusoes.
+  excluir: moduleProcedure(SLUG)
     .input(z.object({ id: z.number().int().positive(), serie: z.boolean().optional() }))
     .mutation(async ({ input, ctx }) => {
       const db = await getDbOrThrow();
@@ -1171,7 +1213,7 @@ export const custosRouter = router({
       const [rows] = (await db.$client.execute(`SELECT * FROM custo_lancamentos WHERE id = ?`, [input.id])) as any;
       const reg = (rows as any[])[0];
       if (!reg) throw new TRPCError({ code: "NOT_FOUND", message: "Lançamento não encontrado" });
-      if (reg.origem === "extrato_pedagio") {
+      if (reg.origem === "extrato_pedagio" && PEDAGIO_DO_EXTRATO) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Pedágios do extrato não podem ser excluídos (voltariam na próxima atualização). Use Cancelar." });
       }
       let alvo: any[] = [reg];
