@@ -20,6 +20,15 @@ export default function Login() {
   const [rememberMe, setRememberMe] = useState(false);
   const [, setLocation] = useLocation();
 
+  // Sessão ainda válida: não pede login de novo, segue para o sistema
+  const meQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
+  useEffect(() => {
+    if (meQuery.data) {
+      const redirectTo = new URLSearchParams(window.location.search).get("redirect");
+      setLocation(redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/app");
+    }
+  }, [meQuery.data]);
+
   // Carregar credenciais salvas ao montar
   useEffect(() => {
     const remember = localStorage.getItem(REMEMBER_KEY) === "true";

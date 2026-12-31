@@ -8,6 +8,7 @@ import { router } from "../_core/trpc";
 import { moduleProcedure, resolveUserPermissions } from "./permissions";
 import { notifyUsers } from "./notifications";
 import { mapaSuperiores, subordinadosDe } from "../utils/hierarquia";
+import { sendWhatsAppTemplate } from "../utils/whatsapp";
 
 const USO = "tarefas" as const;
 const GESTAO = "tarefas-gestao" as const;
@@ -200,6 +201,30 @@ async function avisarAutorizador(db: any, ctx: any, tarefaId: number, titulo: st
     ids = ids.filter((id) => id !== Number(ctx.user.id));
     if (ids.length) await notifyUsers({ recipientUserIds: ids, type: "geral", title: "Tarefa aguardando sua autorização", message: `${ctx.user.name ?? "Um colaborador"} quer criar a tarefa "${titulo}" para ${para}`, relatedId: tarefaId, relatedType: "tarefa" });
   } catch (e: any) { console.warn("[tarefas] aviso de autorização:", e?.message); }
+}
+
+/**
+ * Avisa por WhatsApp o responsável quando OUTRA pessoa criou a tarefa para ele (título, detalhes, prazo, prioridade e quem criou).
+ * Mensagem iniciada pela empresa: exige um Message Template aprovado na Meta, com o nome em WHATSAPP_TEMPLATE_NOVA_TAREFA
+ * (5 variáveis, nesta ordem: título, detalhes, prazo, prioridade, criada por). Sem a variável, não envia nada. Nunca derruba o fluxo.
+ */
+async function avisarResponsavelWhatsApp(db: any, t: { titulo: string; descricao?: string | null; prazo?: any; prioridade: string; responsavelColaboradorId: number; criadoPorId?: number | null; criadoPorNome?: string | null }) {
+  try {
+    if (!process.env.WHATSAPP_TEMPLATE_NOVA_TAREFA) return;
+    const [c] = (await db.$client.execute(`SELECT user_id, phone FROM collaborators WHERE id = ?`, [t.responsavelColaboradorId])) as any;
+    const colab = (c as any[])[0];
+    if (!colab?.phone) { console.log("[tarefas] responsável sem telefone — WhatsApp pulado"); return; }
+    if (t.criadoPorId && colab.user_id && Number(colab.user_id) === Number(t.criadoPorId)) return; // criou para si mesmo
+    // variáveis de template não aceitam quebra de linha nem espaços em excesso
+    const limpa = (v: string, max: number) => v.replace(/\s+/g, " ").trim().slice(0, max) || "-";
+    const prazo = d(t.prazo); const prazoBR = prazo ? prazo.split("-").reverse().join("/") : "Sem prazo";
+    const prio = ({ baixa: "Baixa", media: "Média", alta: "Alta" } as Record<string, string>)[t.prioridade] ?? t.prioridade;
+    await sendWhatsAppTemplate({
+      toPhone: colab.phone,
+      templateName: process.env.WHATSAPP_TEMPLATE_NOVA_TAREFA,
+      bodyParams: [limpa(t.titulo, 200), limpa(t.descricao ?? "", 600), prazoBR, prio, limpa(t.criadoPorNome ?? "", 80)],
+    });
+  } catch (e: any) { console.warn("[tarefas] WhatsApp ao responsável:", e?.message); }
 }
 
 async function registrar(db: any, tarefaId: number, tipo: string, texto: string | null, fotoUrl: string | null, ctx: any) {
@@ -548,6 +573,7 @@ export const tarefasRouter = router({
       const id = Number((res as any).insertId);
       await registrar(db, id, "criada", `Tarefa criada para ${nomeResp}${aut ? ` · aguardando autorização de ${aut.autorizadorNome ?? "um administrador"}` : ""}`, null, ctx);
       if (aut) await avisarAutorizador(db, ctx, id, input.titulo, nomeResp, aut.autorizadorId);
+      else await avisarResponsavelWhatsApp(db, { titulo: input.titulo, descricao: input.descricao, prazo: input.prazo, prioridade: input.prioridade, responsavelColaboradorId: resp, criadoPorId: ctx.user.id ?? null, criadoPorNome: (ctx.user as any).name ?? null });
       return { id, aguardandoAutorizacao: !!aut, autorizadorNome: aut ? aut.autorizadorNome ?? "um administrador" : null };
     }),
 
@@ -624,6 +650,9 @@ export const tarefasRouter = router({
           await registrar(db, input.id, "editada", `Aguardando autorização de ${aut.autorizadorNome ?? "um administrador"}`, null, ctx);
           await avisarAutorizador(db, ctx, input.id, input.titulo, nome ?? "-", aut.autorizadorId);
         }
+      }
+      if (!aut && resp !== Number(t.responsavel_colaborador_id)) {
+        await avisarResponsavelWhatsApp(db, { titulo: input.titulo, descricao: input.descricao, prazo: input.prazo, prioridade: input.prioridade, responsavelColaboradorId: resp, criadoPorId: ctx.user.id ?? null, criadoPorNome: (ctx.user as any).name ?? null });
       }
       return { ok: true, aguardandoAutorizacao: !!aut, autorizadorNome: aut ? aut.autorizadorNome ?? "um administrador" : null };
     }),
@@ -793,6 +822,9 @@ export const tarefasRouter = router({
         ids.delete(Number(ctx.user.id));
         if (ids.size) await notifyUsers({ recipientUserIds: Array.from(ids), type: "geral", title: input.aprovar ? "Tarefa autorizada" : "Tarefa recusada", message: input.aprovar ? `${eu} autorizou "${t.titulo}" para ${t.responsavel_nome ?? "-"}` : `${eu} recusou "${t.titulo}": ${input.motivo}`, relatedId: Number(t.id), relatedType: "tarefa" });
       } catch (e: any) { console.warn("[tarefas] aviso de autorização:", e?.message); }
+      if (input.aprovar) {
+        await avisarResponsavelWhatsApp(db, { titulo: String(t.titulo), descricao: t.descricao, prazo: t.prazo, prioridade: String(t.prioridade), responsavelColaboradorId: Number(t.responsavel_colaborador_id), criadoPorId: t.criado_por ? Number(t.criado_por) : null, criadoPorNome: t.criado_por_nome });
+      }
       return { ok: true };
     }),
 

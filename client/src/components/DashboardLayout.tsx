@@ -188,6 +188,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { label: "Compradores", path: "/compradores", slug: "compradores", icon: Building2 },
       { label: "Portal do Cliente", path: "/client-portal", slug: "portal-cliente", icon: Globe },
+      { label: "Compra de Matos", path: "/compra-matos", slug: "compra-matos", icon: Leaf },
     ],
   },
   // ── Compras ──

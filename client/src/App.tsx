@@ -40,6 +40,7 @@ import FinancialModule from "./pages/FinancialModule";
 import PayrollPage from "./pages/PayrollPage";
 import GpsLocationsPage from "./pages/GpsLocationsPage";
 import ReplantingPage from "./pages/ReplantingPage";
+import CompraMatosPage from "./pages/CompraMatosPage";
 import ClientPaymentsPage from "./pages/ClientPaymentsPage";
 import DriverCargoView from "./pages/DriverCargoView";
 import ExecutiveDashboard from "./pages/ExecutiveDashboard";
@@ -178,6 +179,9 @@ function Router() {
       </Route>
       <Route path={"/locais-gps"}>
         {() => <WithLayout component={GpsLocationsPage} />}
+      </Route>
+      <Route path={"/compra-matos"}>
+        {() => <WithLayout component={CompraMatosPage} />}
       </Route>
       <Route path={"/replantios"}>
         {() => <WithLayout component={ReplantingPage} />}
