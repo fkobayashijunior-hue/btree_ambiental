@@ -58,6 +58,8 @@
     "@types/react": "^19.2.1",
     "@types/react-dom": "^19.2.1",
     "@vitejs/plugin-react": "4.7.0",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "autoprefixer": "^10.4.20",
     "axios": "^1.12.0",
     "bcryptjs": "^3.0.3",

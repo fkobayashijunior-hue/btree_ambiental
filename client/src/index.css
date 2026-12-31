@@ -182,3 +182,15 @@
   from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Tabelas do Estoque viram cartões no celular: cada linha é um cartão e cada coluna vira "rótulo: valor". */
+@media (max-width: 767px) {
+  table.tbl-cards, table.tbl-cards tbody, table.tbl-cards tr, table.tbl-cards td { display: block; width: 100%; }
+  table.tbl-cards thead { display: none; }
+  table.tbl-cards tr { border: 1px solid #e5e7eb; border-radius: 0.5rem; margin: 0.5rem; width: auto; padding: 0.25rem 0; background: #fff; }
+  table.tbl-cards td { display: flow-root; padding: 0.25rem 0.75rem !important; text-align: left !important; white-space: normal !important; max-width: none !important; overflow-wrap: anywhere; }
+  table.tbl-cards td[data-label]::before { content: attr(data-label); float: left; width: 36%; margin-right: 4%; font-size: 11px; line-height: 1.4; font-weight: 600; color: #6b7280; }
+  table.tbl-cards td[data-label=""] { text-align: right !important; }
+  table.tbl-cards td[data-label=""]::before { content: none; }
+  table.tbl-cards td[colspan] { text-align: center !important; }
+}

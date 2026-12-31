@@ -53,11 +53,13 @@ export const SYSTEM_MODULES = [
   // Comercial
   { slug: "compradores",                label: "Compradores", group: "Comercial" },
   { slug: "portal-cliente",             label: "Portal do Cliente", group: "Comercial" },
+  { slug: "compra-matos",               label: "Compra de Matos", group: "Comercial" },
   // Compras
   { slug: "compras",                    label: "Solicitações de Compras", group: "Compras" },
   { slug: "fornecedores",               label: "Fornecedores", group: "Compras" },
   { slug: "orcamentos",                 label: "Orçamentos", group: "Compras" },
   { slug: "estoque",                    label: "Estoque", group: "Compras" },
+  { slug: "estoque-responsavel",        label: "Estoque (responsável: estorno, ajuste e baixa)", group: "Compras" },
   { slug: "notas-compra",               label: "Notas de Compra (NF-e)", group: "Compras" },
   // Financeiro
   { slug: "financeiro",                 label: "Módulo Financeiro", group: "Financeiro" },

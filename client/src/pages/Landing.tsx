@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { getLoginUrl } from "@/const";
+import { trpc } from "@/lib/trpc";
 
 // CDN Assets
 const BTREE_LOGO = "/icon-btree-512.png";
@@ -12,6 +13,9 @@ const IMG_CULTIVANDO = "/images/btree-cultivando-futuro.jpg";
 export default function Landing() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Já logado: o botão leva direto ao sistema, sem passar pela tela de login
+  const { data: me } = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
+  const colaboradorUrl = me ? "/app" : getLoginUrl();
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 60);
@@ -71,7 +75,7 @@ export default function Landing() {
                 Área do Cliente
               </a>
               <a
-                href={getLoginUrl()}
+                href={colaboradorUrl}
                 className={`px-5 py-2 rounded-full text-sm font-semibold transition-colors ${
                   scrolled
                     ? "bg-[#2e7d32] text-white hover:bg-[#1b5e20]"
@@ -121,7 +125,7 @@ export default function Landing() {
                   Área do Cliente
                 </a>
                 <a
-                  href={getLoginUrl()}
+                  href={colaboradorUrl}
                   className="block bg-[#2e7d32] text-white px-5 py-3 rounded-full text-sm font-semibold text-center hover:bg-[#1b5e20] transition-colors"
                 >
                   Área do Colaborador →
@@ -415,7 +419,7 @@ export default function Landing() {
                 </svg>
               </a>
               <a href="/client-portal" className="text-gray-400 hover:text-white transition-colors text-sm">Área do Cliente</a>
-              <a href={getLoginUrl()} className="text-gray-400 hover:text-white transition-colors text-sm">Área do Colaborador</a>
+              <a href={colaboradorUrl} className="text-gray-400 hover:text-white transition-colors text-sm">Área do Colaborador</a>
             </div>
           </div>
           <div className="border-t border-gray-800 mt-8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-2">

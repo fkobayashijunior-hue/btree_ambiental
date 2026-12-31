@@ -1,4 +1,4 @@
-import { COOKIE_NAME } from "@shared/const";
+import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router, protectedProcedure } from "./_core/trpc";
@@ -50,6 +50,7 @@ import { sicoobRouter } from "./routers/sicoob";
 import { financialRealRouter } from "./routers/financialReal";
 import { custosRouter } from "./routers/custos";
 import { tarefasRouter } from "./routers/tarefas";
+import { matosRouter } from "./routers/matos";
 import { nfeComprasRouter } from "./routers/nfeCompras";
 import { modulosConfigRouter } from "./routers/modulosConfig";
 import { quickAccessRouter } from "./routers/quickAccess";
@@ -189,7 +190,7 @@ export const appRouter = router({
           const sessionToken = await createSessionToken(user.id, user.email, user.name);
 
           const cookieOptions = getSessionCookieOptions(ctx.req);
-          ctx.res.cookie(COOKIE_NAME, sessionToken, cookieOptions);
+          ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
           return {
             success: true,
@@ -213,7 +214,7 @@ export const appRouter = router({
           const sessionToken = await createSessionToken(user.id, user.email, user.name);
 
           const cookieOptions = getSessionCookieOptions(ctx.req);
-          ctx.res.cookie(COOKIE_NAME, sessionToken, cookieOptions);
+          ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
           return {
             success: true,
@@ -406,6 +407,7 @@ export const appRouter = router({
   financialReal: financialRealRouter,
   custos: custosRouter,
   tarefas: tarefasRouter,
+  matos: matosRouter,
   nfeCompras: nfeComprasRouter,
   modulosConfig: modulosConfigRouter,
   quickAccess: quickAccessRouter,

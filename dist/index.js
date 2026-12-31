@@ -2312,10 +2312,10 @@ async function getUserByEmail(email) {
     }
   }
 }
-async function getUserById(id) {
+async function getUserById(id2) {
   const db = await getDb();
   if (!db) return void 0;
-  const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  const result = await db.select().from(users).where(eq(users.id, id2)).limit(1);
   return result.length > 0 ? result[0] : void 0;
 }
 async function createUser(user) {
@@ -2463,16 +2463,16 @@ function normalizeAreaId(value) {
   return n;
 }
 function areaScopeCondition(column, areaId) {
-  const id = normalizeAreaId(areaId);
-  return id === null ? isNull(column) : eq5(column, id);
+  const id2 = normalizeAreaId(areaId);
+  return id2 === null ? isNull(column) : eq5(column, id2);
 }
 function sameArea(a, b) {
   return normalizeAreaId(a) === normalizeAreaId(b);
 }
 async function getClientArea(db, clientId, areaId) {
-  const id = normalizeAreaId(areaId);
-  if (id === null) return null;
-  const [area] = await db.select().from(clientAreas).where(and3(eq5(clientAreas.id, id), eq5(clientAreas.clientId, clientId))).limit(1);
+  const id2 = normalizeAreaId(areaId);
+  if (id2 === null) return null;
+  const [area] = await db.select().from(clientAreas).where(and3(eq5(clientAreas.id, id2), eq5(clientAreas.clientId, clientId))).limit(1);
   if (!area) throw new TRPCError5({ code: "BAD_REQUEST", message: "A \xE1rea n\xE3o pertence ao cliente selecionado." });
   return area;
 }
@@ -2731,7 +2731,7 @@ async function notifyFinanceiro(params) {
   const adminIds = await findUsersByRole("admin");
   const allRecipients = /* @__PURE__ */ new Set();
   if (juliaId) allRecipients.add(juliaId);
-  adminIds.forEach((id) => allRecipients.add(id));
+  adminIds.forEach((id2) => allRecipients.add(id2));
   if (allRecipients.size > 0) {
     await notifyUsers({
       recipientUserIds: Array.from(allRecipients),
@@ -2745,7 +2745,7 @@ async function notifyAdmComercial(params) {
   const adminIds = await findUsersByRole("admin");
   const allRecipients = /* @__PURE__ */ new Set();
   if (fabioId) allRecipients.add(fabioId);
-  adminIds.forEach((id) => allRecipients.add(id));
+  adminIds.forEach((id2) => allRecipients.add(id2));
   if (allRecipients.size > 0) {
     await notifyUsers({
       recipientUserIds: Array.from(allRecipients),
@@ -3231,16 +3231,16 @@ async function extractNfDataFromPdfText(buffer) {
     const itemMatch = text2.match(/\b(TON|M3|M³|KG)\b\s+(\d+(?:[.,]\d+)?)/i);
     if (itemMatch) {
       const rawUnit = itemMatch[1].toUpperCase();
-      const num6 = parseFloat(itemMatch[2].replace(",", "."));
-      if (!isNaN(num6) && num6 > 0) {
+      const num7 = parseFloat(itemMatch[2].replace(",", "."));
+      if (!isNaN(num7) && num7 > 0) {
         if (rawUnit === "TON") {
-          quantity = String(num6);
+          quantity = String(num7);
           unit = "ton";
         } else if (rawUnit === "KG") {
-          quantity = String(num6 / 1e3);
+          quantity = String(num7 / 1e3);
           unit = "ton";
         } else if (rawUnit === "M3" || rawUnit === "M\xB3") {
-          quantity = String(num6);
+          quantity = String(num7);
           unit = "m3";
         }
       }
@@ -3248,9 +3248,9 @@ async function extractNfDataFromPdfText(buffer) {
     if (!quantity) {
       const pesoMatch = text2.match(/PESO\s*L[IÍ]QUIDO[^\d]{0,15}([\d.,]+)/i);
       if (pesoMatch) {
-        const num6 = parseFloat(pesoMatch[1].replace(/\./g, "").replace(",", "."));
-        if (!isNaN(num6) && num6 > 0) {
-          quantity = num6 > 100 ? String(num6 / 1e3) : String(num6);
+        const num7 = parseFloat(pesoMatch[1].replace(/\./g, "").replace(",", "."));
+        if (!isNaN(num7) && num7 > 0) {
+          quantity = num7 > 100 ? String(num7 / 1e3) : String(num7);
           unit = "ton";
         }
       }
@@ -3429,23 +3429,23 @@ function textoDoCampo(linha, campo) {
 function regraCasa(regra, linha) {
   if (!regra.ativa) return false;
   if (regra.tipoLancamento !== "AMBOS" && regra.tipoLancamento !== linha.tipo) return false;
-  const texto = textoDoCampo(linha, regra.campo);
+  const texto2 = textoDoCampo(linha, regra.campo);
   if (regra.padrao.startsWith("re:")) {
     try {
-      return new RegExp(regra.padrao.slice(3), "i").test(texto);
+      return new RegExp(regra.padrao.slice(3), "i").test(texto2);
     } catch {
       return false;
     }
   }
   const alvo = normalizarTexto(regra.padrao);
-  return alvo.length > 0 && texto.includes(alvo);
+  return alvo.length > 0 && texto2.includes(alvo);
 }
 function cnpjsDoTexto(linha) {
-  const texto = `${linha.descricao ?? ""} ${linha.complemento ?? ""}`;
+  const texto2 = `${linha.descricao ?? ""} ${linha.complemento ?? ""}`;
   const out = [];
   const re = new RegExp(CNPJ_REGEX.source, "g");
   let m;
-  while ((m = re.exec(texto)) !== null) {
+  while ((m = re.exec(texto2)) !== null) {
     const d2 = (m[1] + m[2]).replace(/\D/g, "");
     if (d2.length === 14) out.push(d2);
   }
@@ -3908,7 +3908,7 @@ async function competenciaCustos(db, inicio, fim) {
 async function pagamentosDoSistema(db, inicio, fim) {
   const out = [];
   const erros = [];
-  const dia2 = (v) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
+  const dia3 = (v) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
   async function fonte(nome, fn) {
     try {
       await fn();
@@ -3924,7 +3924,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
        WHERE status = 'pago' AND employment_type IN ('clt','pj') AND paid_at IS NOT NULL AND ${dRange("paid_at")}`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "folha_salario", tipoLabel: "Sal\xE1rio", refId: r.id, descricao: `${r.collaborator_name} \u2014 ${r.reference_month}`, valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.salario });
+      if (Number(r.v) > 0) out.push({ tipo: "folha_salario", tipoLabel: "Sal\xE1rio", refId: r.id, descricao: `${r.collaborator_name} \u2014 ${r.reference_month}`, valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.salario });
     }
   });
   await fonte("Comiss\xF5es", async () => {
@@ -3934,7 +3934,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
        FROM payroll_entries WHERE commission_status = 'pago' AND commission_paid_at IS NOT NULL AND ${dRange("commission_paid_at")}`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "folha_comissao", tipoLabel: "Comiss\xE3o", refId: r.id, descricao: `${r.collaborator_name} \u2014 ${r.reference_month}`, valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.comissao });
+      if (Number(r.v) > 0) out.push({ tipo: "folha_comissao", tipoLabel: "Comiss\xE3o", refId: r.id, descricao: `${r.collaborator_name} \u2014 ${r.reference_month}`, valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.comissao });
     }
   });
   await fonte("Di\xE1rias", async () => {
@@ -3946,7 +3946,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
          AND ${dRange("a.paid_at")} GROUP BY a.collaborator_id, c.name, DATE(a.paid_at)`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "diarias", tipoLabel: "Di\xE1rias", refId: r.cid, descricao: String(r.nome), valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.diarias });
+      if (Number(r.v) > 0) out.push({ tipo: "diarias", tipoLabel: "Di\xE1rias", refId: r.cid, descricao: String(r.nome), valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.diarias });
     }
   });
   await fonte("Fechamentos de madeira", async () => {
@@ -3957,7 +3957,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
        WHERE f.status = 'pago' AND f.paid_at IS NOT NULL AND ${dRange("f.paid_at")}`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "fechamento_madeira", tipoLabel: "Fechamento de madeira", refId: r.id, descricao: `${r.nome} \u2014 semana at\xE9 ${dia2(r.week_end)}`, valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.madeira });
+      if (Number(r.v) > 0) out.push({ tipo: "fechamento_madeira", tipoLabel: "Fechamento de madeira", refId: r.id, descricao: `${r.nome} \u2014 semana at\xE9 ${dia3(r.week_end)}`, valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.madeira });
     }
   });
   await fonte("Faturas de combust\xEDvel", async () => {
@@ -3969,7 +3969,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
        WHERE i.status = 'pago' AND i.paid_at IS NOT NULL AND i.paid_at BETWEEN ? AND ?`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "fatura_combustivel", tipoLabel: "Fatura de combust\xEDvel", refId: r.id, descricao: `NF ${r.invoice_number} \u2014 ${r.fornecedor}`, valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.combustivel });
+      if (Number(r.v) > 0) out.push({ tipo: "fatura_combustivel", tipoLabel: "Fatura de combust\xEDvel", refId: r.id, descricao: `NF ${r.invoice_number} \u2014 ${r.fornecedor}`, valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.combustivel });
     }
   });
   await fonte("Corte terceirizado", async () => {
@@ -3980,7 +3980,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
          AND ${dRange("third_party_paid_at")} GROUP BY third_party_contractor, DATE(third_party_paid_at)`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "corte_terceirizado", tipoLabel: "Corte terceirizado", refId: null, descricao: String(r.nome), valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.corte });
+      if (Number(r.v) > 0) out.push({ tipo: "corte_terceirizado", tipoLabel: "Corte terceirizado", refId: null, descricao: String(r.nome), valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.corte });
     }
   });
   await fonte("Adiantamentos a clientes", async () => {
@@ -3990,7 +3990,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
        FROM client_advances a LEFT JOIN clients c ON c.id = a.client_id WHERE ${dRange("a.date")}`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "adiantamento", tipoLabel: "Adiantamento", refId: r.id, descricao: String(r.nome), valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.adiantamento });
+      if (Number(r.v) > 0) out.push({ tipo: "adiantamento", tipoLabel: "Adiantamento", refId: r.id, descricao: String(r.nome), valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.adiantamento });
     }
   });
   await fonte("Pagamentos a clientes", async () => {
@@ -4001,7 +4001,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
        WHERE p.status IN ('pago','paid') AND p.paidDate IS NOT NULL AND ${dRange("p.paidDate")}`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "pagamento_cliente", tipoLabel: "Pagamento a cliente", refId: r.id, descricao: String(r.nome), valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.madeira });
+      if (Number(r.v) > 0) out.push({ tipo: "pagamento_cliente", tipoLabel: "Pagamento a cliente", refId: r.id, descricao: String(r.nome), valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.madeira });
     }
   });
   await fonte("Frete terceirizado", async () => {
@@ -4011,7 +4011,7 @@ async function pagamentosDoSistema(db, inicio, fim) {
        WHERE type = 'despesa' AND BINARY category = 'frete' AND status = 'confirmado' AND auto_generated = 0 AND ${dRange("date")}`,
       [inicio, fim]
     )) {
-      if (Number(r.v) > 0) out.push({ tipo: "frete_terceirizado", tipoLabel: "Frete terceirizado", refId: r.id, descricao: String(r.description ?? "Frete"), valor: r2(Number(r.v)), data: dia2(r.d), sugestao: SUG.frete });
+      if (Number(r.v) > 0) out.push({ tipo: "frete_terceirizado", tipoLabel: "Frete terceirizado", refId: r.id, descricao: String(r.description ?? "Frete"), valor: r2(Number(r.v)), data: dia3(r.d), sugestao: SUG.frete });
     }
   });
   return { pagamentos: out, erros };
@@ -4488,11 +4488,13 @@ var init_permissions = __esm({
       // Comercial
       { slug: "compradores", label: "Compradores", group: "Comercial" },
       { slug: "portal-cliente", label: "Portal do Cliente", group: "Comercial" },
+      { slug: "compra-matos", label: "Compra de Matos", group: "Comercial" },
       // Compras
       { slug: "compras", label: "Solicita\xE7\xF5es de Compras", group: "Compras" },
       { slug: "fornecedores", label: "Fornecedores", group: "Compras" },
       { slug: "orcamentos", label: "Or\xE7amentos", group: "Compras" },
       { slug: "estoque", label: "Estoque", group: "Compras" },
+      { slug: "estoque-responsavel", label: "Estoque (respons\xE1vel: estorno, ajuste e baixa)", group: "Compras" },
       { slug: "notas-compra", label: "Notas de Compra (NF-e)", group: "Compras" },
       // Financeiro
       { slug: "financeiro", label: "M\xF3dulo Financeiro", group: "Financeiro" },
@@ -5784,13 +5786,13 @@ var init_brasilApiCnpj = __esm({
 
 // server/utils/favorecidoCategoria.ts
 function extrairIdentificadorFavorecido(descricao, complemento, numeroDocumento) {
-  const texto = `${descricao ?? ""} ${complemento ?? ""}`;
+  const texto2 = `${descricao ?? ""} ${complemento ?? ""}`;
   const favMatch = (complemento ?? "").match(FAV_NOME_REGEX);
   if (favMatch) {
     const nome = favMatch[1].trim().toUpperCase();
     if (nome) return { tipo: "nome", chave: `nome:${nome}` };
   }
-  const cnpjMatch = texto.match(CNPJ_REGEX2);
+  const cnpjMatch = texto2.match(CNPJ_REGEX2);
   if (cnpjMatch) {
     const digitos = (cnpjMatch[1] + cnpjMatch[2]).replace(/\D/g, "");
     if (digitos.length === 14) return { tipo: "cnpj", chave: `cnpj:${digitos}` };
@@ -7207,11 +7209,11 @@ __export(financeiroCliente_exports, {
 async function resultadoPorCliente(db, inicio, fim) {
   const erros = [];
   const mapa = /* @__PURE__ */ new Map();
-  const item = (id, nome) => {
-    const k = String(id ?? "null");
+  const item = (id2, nome) => {
+    const k = String(id2 ?? "null");
     let x = mapa.get(k);
     if (!x) {
-      x = { clienteId: id, nome, cargas: 0, toneladas: 0, volumeM3: 0, receitaEstimada: 0, cargasSemPreco: 0, compraMadeira: 0, corteTerceirizado: 0, resultadoBruto: 0, margemPct: null };
+      x = { clienteId: id2, nome, cargas: 0, toneladas: 0, volumeM3: 0, receitaEstimada: 0, cargasSemPreco: 0, compraMadeira: 0, corteTerceirizado: 0, resultadoBruto: 0, margemPct: null };
       mapa.set(k, x);
     }
     return x;
@@ -7426,9 +7428,9 @@ async function detalheBloco(db, chave2, inicio, fim, limite = 500) {
   }
   try {
     const [r] = await db.$client.execute(sql34, params);
-    const dia2 = (v) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10);
+    const dia3 = (v) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10);
     const todas = r.map((x) => ({
-      data: dia2(x.data),
+      data: dia3(x.data),
       descricao: String(x.descricao ?? "\u2014"),
       detalhe: String(x.detalhe ?? ""),
       valor: r23(Number(x.valor ?? 0))
@@ -7586,13 +7588,13 @@ function dhBrasilia() {
 }
 function montarEventoAssinado(chave2, cnpj, amb, tpEvento = "210210", descEvento = "Ciencia da Operacao") {
   const { keyPem, certB64 } = chaveParaAssinar();
-  const id = `ID${tpEvento}${chave2}01`;
+  const id2 = `ID${tpEvento}${chave2}01`;
   const miolo = `<cOrgao>91</cOrgao><tpAmb>${tpAmb(amb)}</tpAmb><CNPJ>${cnpj}</CNPJ><chNFe>${chave2}</chNFe><dhEvento>${dhBrasilia()}</dhEvento><tpEvento>${tpEvento}</tpEvento><nSeqEvento>1</nSeqEvento><verEvento>1.00</verEvento><detEvento versao="1.00"><descEvento>${descEvento}</descEvento></detEvento>`;
-  const infCanonico = `<infEvento xmlns="http://www.portalfiscal.inf.br/nfe" Id="${id}">${miolo}</infEvento>`;
+  const infCanonico = `<infEvento xmlns="http://www.portalfiscal.inf.br/nfe" Id="${id2}">${miolo}</infEvento>`;
   const digest = crypto3.createHash("sha1").update(infCanonico, "utf8").digest("base64");
-  const signedInfo = (ns) => `<SignedInfo${ns}><CanonicalizationMethod Algorithm="${C14N}"></CanonicalizationMethod><SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"></SignatureMethod><Reference URI="#${id}"><Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"></Transform><Transform Algorithm="${C14N}"></Transform></Transforms><DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"></DigestMethod><DigestValue>${digest}</DigestValue></Reference></SignedInfo>`;
+  const signedInfo = (ns) => `<SignedInfo${ns}><CanonicalizationMethod Algorithm="${C14N}"></CanonicalizationMethod><SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"></SignatureMethod><Reference URI="#${id2}"><Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"></Transform><Transform Algorithm="${C14N}"></Transform></Transforms><DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"></DigestMethod><DigestValue>${digest}</DigestValue></Reference></SignedInfo>`;
   const assinatura = crypto3.createSign("RSA-SHA1").update(signedInfo(` xmlns="http://www.w3.org/2000/09/xmldsig#"`), "utf8").sign(keyPem, "base64");
-  return `<evento xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00"><infEvento Id="${id}">${miolo}</infEvento><Signature xmlns="http://www.w3.org/2000/09/xmldsig#">${signedInfo("")}<SignatureValue>${assinatura}</SignatureValue><KeyInfo><X509Data><X509Certificate>${certB64}</X509Certificate></X509Data></KeyInfo></Signature></evento>`;
+  return `<evento xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00"><infEvento Id="${id2}">${miolo}</infEvento><Signature xmlns="http://www.w3.org/2000/09/xmldsig#">${signedInfo("")}<SignatureValue>${assinatura}</SignatureValue><KeyInfo><X509Data><X509Certificate>${certB64}</X509Certificate></X509Data></KeyInfo></Signature></evento>`;
 }
 async function enviarCiencia(chaves, ambiente) {
   const amb = ambiente ?? ambienteAtual();
@@ -7796,9 +7798,9 @@ async function viaGemini(arq, pedido, schema) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok) {
-      const texto = (j?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
-      if (!texto) throw new Error("A leitura autom\xE1tica n\xE3o devolveu dados; preencha os campos \xE0 m\xE3o");
-      return texto;
+      const texto2 = (j?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+      if (!texto2) throw new Error("A leitura autom\xE1tica n\xE3o devolveu dados; preencha os campos \xE0 m\xE3o");
+      return texto2;
     }
     ultimo = `${r.status} ${j?.error?.message ?? ""}`.trim();
     if (r.status !== 503 && r.status !== 429 && r.status !== 500) break;
@@ -7859,10 +7861,10 @@ Regras:
 - categoria: a que melhor descreve o gasto.
 - Se um campo n\xE3o estiver leg\xEDvel ou n\xE3o existir, use "" (ou 0 no valor). Nunca invente.
 - legivel = false se a foto estiver ruim a ponto de comprometer valor, data ou fornecedor.`;
-  const texto = provedor === "claude" ? await viaClaude(arq, pedido, schema) : await viaGemini(arq, pedido, schema);
+  const texto2 = provedor === "claude" ? await viaClaude(arq, pedido, schema) : await viaGemini(arq, pedido, schema);
   let bruta;
   try {
-    bruta = JSON.parse(texto);
+    bruta = JSON.parse(texto2);
   } catch {
     throw new Error("A leitura autom\xE1tica devolveu um formato inesperado");
   }
@@ -7902,7 +7904,7 @@ function extrairCompleta(p) {
     numero: txt(ide.nNF),
     serie: txt(ide.serie),
     dataEmissao: dataLocal(ide.dhEmi ?? ide.dEmi),
-    valorTotal: num4(inf.total?.ICMSTot?.vNF),
+    valorTotal: num5(inf.total?.ICMSTot?.vNF),
     situacao: cStatProt && ["110", "301", "302", "303"].includes(cStatProt) ? "denegada" : "autorizada",
     protocolo: txt(proc?.protNFe?.infProt?.nProt),
     natureza: txt(ide.natOp)
@@ -7931,7 +7933,7 @@ function lerDocumento(xml) {
         numero: String(Number(chave2.slice(25, 34))),
         serie: String(Number(chave2.slice(22, 25))),
         dataEmissao: dataLocal(r.dhEmi),
-        valorTotal: num4(r.vNF),
+        valorTotal: num5(r.vNF),
         situacao: SIT_RESUMO[String(txt(r.cSitNFe) ?? "1")] ?? "autorizada",
         protocolo: txt(r.nProt),
         natureza: null
@@ -7966,34 +7968,34 @@ function detalharCompleta(xml) {
       ncm: txt(d2.prod?.NCM),
       cfop: txt(d2.prod?.CFOP),
       unidade: txt(d2.prod?.uCom),
-      quantidade: num4(d2.prod?.qCom),
-      valorUnitario: num4(d2.prod?.vUnCom),
-      valorTotal: num4(d2.prod?.vProd)
+      quantidade: num5(d2.prod?.qCom),
+      valorUnitario: num5(d2.prod?.vUnCom),
+      valorTotal: num5(d2.prod?.vProd)
     })),
     totais: {
-      produtos: num4(t2.vProd),
-      frete: num4(t2.vFrete),
-      seguro: num4(t2.vSeg),
-      desconto: num4(t2.vDesc),
-      outros: num4(t2.vOutro),
-      icms: num4(t2.vICMS),
-      icmsSt: num4(t2.vST),
-      ipi: num4(t2.vIPI),
-      nota: num4(t2.vNF)
+      produtos: num5(t2.vProd),
+      frete: num5(t2.vFrete),
+      seguro: num5(t2.vSeg),
+      desconto: num5(t2.vDesc),
+      outros: num5(t2.vOutro),
+      icms: num5(t2.vICMS),
+      icmsSt: num5(t2.vST),
+      ipi: num5(t2.vIPI),
+      nota: num5(t2.vNF)
     },
-    pagamentos: arr(inf.pag?.detPag).map((x) => ({ forma: txt(x.tPag), valor: num4(x.vPag) })),
-    duplicatas: arr(inf.cobr?.dup).map((x) => ({ numero: txt(x.nDup), vencimento: txt(x.dVenc), valor: num4(x.vDup) })),
+    pagamentos: arr(inf.pag?.detPag).map((x) => ({ forma: txt(x.tPag), valor: num5(x.vPag) })),
+    duplicatas: arr(inf.cobr?.dup).map((x) => ({ numero: txt(x.nDup), vencimento: txt(x.dVenc), valor: num5(x.vDup) })),
     informacoes: txt(inf.infAdic?.infCpl)
   };
 }
-var parser, lerXml, arr, num4, txt, dataLocal, SIT_RESUMO;
+var parser, lerXml, arr, num5, txt, dataLocal, SIT_RESUMO;
 var init_xml = __esm({
   "server/utils/nfeCompras/xml.ts"() {
     "use strict";
     parser = new XMLParser2({ ignoreAttributes: false, attributeNamePrefix: "@_", removeNSPrefix: true, parseTagValue: false, trimValues: true });
     lerXml = (xml) => parser.parse(xml);
     arr = (v) => v == null ? [] : Array.isArray(v) ? v : [v];
-    num4 = (v) => {
+    num5 = (v) => {
       const n = Number(String(v ?? "").replace(",", "."));
       return Number.isFinite(n) ? n : 0;
     };
@@ -8025,8 +8027,8 @@ async function getDbNfe() {
   return db;
 }
 function ensureNfeTables(db) {
-  if (!ensurePromise5) {
-    ensurePromise5 = (async () => {
+  if (!ensurePromise6) {
+    ensurePromise6 = (async () => {
       await db.$client.execute(`
         CREATE TABLE IF NOT EXISTS nfe_compras (
           id INT AUTO_INCREMENT PRIMARY KEY,
@@ -8086,11 +8088,11 @@ function ensureNfeTables(db) {
         )
       `);
     })().catch((e) => {
-      ensurePromise5 = null;
+      ensurePromise6 = null;
       throw e;
     });
   }
-  return ensurePromise5;
+  return ensurePromise6;
 }
 async function log(db, amb, tipo, cstat, motivo, documentos = 0, detalhe = null) {
   try {
@@ -8299,13 +8301,13 @@ function agendarNfeCompras() {
   proxima();
   console.log(`[NFeCompras] Busca autom\xE1tica ligada (${ambienteAtual()})`);
 }
-var ensurePromise5, rodando;
+var ensurePromise6, rodando;
 var init_sincronizar = __esm({
   "server/utils/nfeCompras/sincronizar.ts"() {
     "use strict";
     init_sefaz();
     init_xml();
-    ensurePromise5 = null;
+    ensurePromise6 = null;
     rodando = false;
   }
 });
@@ -8338,9 +8340,9 @@ function tiposMensagemPermitidos(p) {
   if (p === "admin" || p === "criador" || p === "supervisor") return ["pergunta", "comentario", "resposta"];
   return [];
 }
-function normalizaDestino(id) {
-  if (id == null) return null;
-  return id >= 1e4 ? id - 1e4 : id;
+function normalizaDestino(id2) {
+  if (id2 == null) return null;
+  return id2 >= 1e4 ? id2 - 1e4 : id2;
 }
 function calcularProgresso(itens, cargas, diasSemana) {
   const validas = cargas.filter((c) => c.status !== "cancelado");
@@ -8408,17 +8410,17 @@ __export(weeklyGoals_exports, {
   enviarLembretesFechamento: () => enviarLembretesFechamento,
   weeklyGoalsRouter: () => weeklyGoalsRouter
 });
-import { z as z54 } from "zod";
-import { TRPCError as TRPCError43 } from "@trpc/server";
-async function getDbOrThrow6() {
+import { z as z55 } from "zod";
+import { TRPCError as TRPCError44 } from "@trpc/server";
+async function getDbOrThrow7() {
   const { getDb: getDb2 } = await Promise.resolve().then(() => (init_db(), db_exports));
   const db = await getDb2();
-  if (!db) throw new TRPCError43({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
+  if (!db) throw new TRPCError44({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
   return db;
 }
-function ensureTables4(db) {
-  if (!ensurePromise7) {
-    ensurePromise7 = (async () => {
+function ensureTables5(db) {
+  if (!ensurePromise8) {
+    ensurePromise8 = (async () => {
       const run = (s) => db.$client.execute(s);
       await run(`CREATE TABLE IF NOT EXISTS weekly_goals (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -8465,22 +8467,22 @@ function ensureTables4(db) {
         if (!/duplicate column/i.test(String(e?.message ?? e))) throw e;
       }
     })().catch((e) => {
-      ensurePromise7 = null;
+      ensurePromise8 = null;
       throw e;
     });
   }
-  return ensurePromise7;
+  return ensurePromise8;
 }
-async function carregarMeta(db, id) {
-  const [g] = await q2(db, `SELECT * FROM weekly_goals WHERE id = ?`, [id]);
-  if (!g) throw new TRPCError43({ code: "NOT_FOUND", message: "Meta n\xE3o encontrada" });
-  const sups = await q2(db, `SELECT user_id, user_name FROM weekly_goal_supervisors WHERE goal_id = ? ORDER BY user_name`, [id]);
+async function carregarMeta(db, id2) {
+  const [g] = await q2(db, `SELECT * FROM weekly_goals WHERE id = ?`, [id2]);
+  if (!g) throw new TRPCError44({ code: "NOT_FOUND", message: "Meta n\xE3o encontrada" });
+  const sups = await q2(db, `SELECT user_id, user_name FROM weekly_goal_supervisors WHERE goal_id = ? ORDER BY user_name`, [id2]);
   return { goal: mapGoal(g), supervisors: sups.map((s) => ({ userId: s.user_id, name: s.user_name ?? "" })) };
 }
-async function exigirPapel(db, user, id) {
-  const m = await carregarMeta(db, id);
+async function exigirPapel(db, user, id2) {
+  const m = await carregarMeta(db, id2);
   const papel = papelNaMeta({ id: user.id, isAdmin: isAdmin(user) }, m.goal, m.supervisors.map((s) => s.userId));
-  if (!podeVer(papel)) throw new TRPCError43({ code: "FORBIDDEN", message: "Voc\xEA n\xE3o participa desta meta" });
+  if (!podeVer(papel)) throw new TRPCError44({ code: "FORBIDDEN", message: "Voc\xEA n\xE3o participa desta meta" });
   return { ...m, papel };
 }
 async function nomeDe(db, userId) {
@@ -8488,7 +8490,7 @@ async function nomeDe(db, userId) {
   return String(u?.name ?? `Usu\xE1rio #${userId}`);
 }
 async function avisar(userIds, title, message, goalId, exceto) {
-  const ids = Array.from(new Set(userIds)).filter((id) => id && id !== exceto);
+  const ids = Array.from(new Set(userIds)).filter((id2) => id2 && id2 !== exceto);
   if (ids.length === 0) return;
   try {
     await notifyUsers({ recipientUserIds: ids, type: "geral", title, message, relatedId: goalId, relatedType: "weekly_goal" });
@@ -8572,14 +8574,14 @@ async function resumoDaMeta(db, g, hoje) {
 async function gravarItens(db, goalId, semana, itens) {
   for (const it of itens) {
     const [d2] = await q2(db, `SELECT id, name, nickname FROM cargo_destinations WHERE id = ?`, [normalizaDestino(it.destinationId) ?? it.destinationId]);
-    if (!d2) throw new TRPCError43({ code: "BAD_REQUEST", message: "Comprador n\xE3o encontrado" });
+    if (!d2) throw new TRPCError44({ code: "BAD_REQUEST", message: "Comprador n\xE3o encontrado" });
     const [res] = await db.$client.execute(
       `INSERT INTO weekly_goal_items (goal_id, destination_id, destination_name, target_cargas, observacao) VALUES (?, ?, ?, ?, ?)`,
       [goalId, d2.id, String(d2.nickname || d2.name), it.targetCargas, it.observacao ?? null]
     );
-    for (const dia2 of it.dias ?? []) {
-      if (!semana.days.includes(dia2.data) || dia2.target <= 0) continue;
-      await db.$client.execute(`INSERT INTO weekly_goal_item_days (item_id, plan_date, target_cargas) VALUES (?, ?, ?)`, [res.insertId, dia2.data, dia2.target]);
+    for (const dia3 of it.dias ?? []) {
+      if (!semana.days.includes(dia3.data) || dia3.target <= 0) continue;
+      await db.$client.execute(`INSERT INTO weekly_goal_item_days (item_id, plan_date, target_cargas) VALUES (?, ?, ?)`, [res.insertId, dia3.data, dia3.target]);
     }
   }
 }
@@ -8623,8 +8625,8 @@ function mapMsg(x) {
   };
 }
 async function enviarLembretesFechamento(hoje = hojeISO()) {
-  const db = await getDbOrThrow6();
-  await ensureTables4(db);
+  const db = await getDbOrThrow7();
+  await ensureTables5(db);
   const metas = await q2(
     db,
     `SELECT g.id, g.title, g.responsible_user_id FROM weekly_goals g
@@ -8639,7 +8641,7 @@ async function enviarLembretesFechamento(hoje = hojeISO()) {
   }
   return metas.length;
 }
-var USO2, GESTAO2, data, q2, ensurePromise7, isAdmin, mapGoal, interessados, itemInput, descreveItens, weeklyGoalsRouter;
+var USO2, GESTAO2, data, q2, ensurePromise8, isAdmin, mapGoal, interessados, itemInput, descreveItens, weeklyGoalsRouter;
 var init_weeklyGoals2 = __esm({
   "server/routers/weeklyGoals.ts"() {
     "use strict";
@@ -8649,9 +8651,9 @@ var init_weeklyGoals2 = __esm({
     init_weeklyGoals();
     USO2 = "metas-semanais";
     GESTAO2 = "metas-semanais-gestao";
-    data = z54.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+    data = z55.string().regex(/^\d{4}-\d{2}-\d{2}$/);
     q2 = async (db, sql34, params = []) => (await db.$client.execute(sql34, params))[0];
-    ensurePromise7 = null;
+    ensurePromise8 = null;
     isAdmin = (u) => u.role === "admin";
     mapGoal = (r) => ({
       id: r.id,
@@ -8672,18 +8674,18 @@ var init_weeklyGoals2 = __esm({
       createdAt: r.created_at
     });
     interessados = (m) => [m.goal.createdBy, ...m.supervisors.map((s) => s.userId)];
-    itemInput = z54.object({
-      destinationId: z54.number(),
-      targetCargas: z54.number().int().min(1).max(500),
-      observacao: z54.string().max(300).nullable().optional(),
-      dias: z54.array(z54.object({ data, target: z54.number().int().min(0).max(100) })).max(7).optional()
+    itemInput = z55.object({
+      destinationId: z55.number(),
+      targetCargas: z55.number().int().min(1).max(500),
+      observacao: z55.string().max(300).nullable().optional(),
+      dias: z55.array(z55.object({ data, target: z55.number().int().min(0).max(100) })).max(7).optional()
     });
     descreveItens = (itens) => itens.map((i) => `${i.targetCargas}x ${i.destinationName}`).join(", ");
     weeklyGoalsRouter = router({
       // ── Apoio ao formulário ──
       opcoes: moduleProcedure(GESTAO2).query(async () => {
-        const db = await getDbOrThrow6();
-        await ensureTables4(db);
+        const db = await getDbOrThrow7();
+        await ensureTables5(db);
         const users3 = await q2(db, `SELECT u.id, u.name, u.email, u.role, c.name AS colaborador
        FROM users u LEFT JOIN collaborators c ON c.user_id = u.id AND (c.active = 1 OR c.active IS NULL) ORDER BY COALESCE(c.name, u.name)`);
         const comAcesso = [];
@@ -8713,9 +8715,9 @@ var init_weeklyGoals2 = __esm({
         };
       }),
       // ── Lista da semana, conforme o papel do usuário ──
-      list: moduleProcedure(USO2, GESTAO2).input(z54.object({ semana: data.optional() }).optional()).query(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
-        await ensureTables4(db);
+      list: moduleProcedure(USO2, GESTAO2).input(z55.object({ semana: data.optional() }).optional()).query(async ({ ctx, input }) => {
+        const db = await getDbOrThrow7();
+        await ensureTables5(db);
         const hoje = hojeISO();
         const sem = weekBounds(input?.semana ?? hoje);
         const rows2 = await q2(db, `SELECT * FROM weekly_goals WHERE week_start = ? ORDER BY responsible_name, id`, [sem.start]);
@@ -8739,22 +8741,22 @@ var init_weeklyGoals2 = __esm({
         return { semana: sem, hoje, metas: out };
       }),
       // ── Detalhe completo: itens, dia a dia, relatos, conversa ──
-      getById: moduleProcedure(USO2, GESTAO2).input(z54.object({ id: z54.number() })).query(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
-        await ensureTables4(db);
+      getById: moduleProcedure(USO2, GESTAO2).input(z55.object({ id: z55.number() })).query(async ({ ctx, input }) => {
+        const db = await getDbOrThrow7();
+        await ensureTables5(db);
         const m = await exigirPapel(db, ctx.user, input.id);
         const hoje = hojeISO();
         const res = await resumoDaMeta(db, m.goal, hoje);
         const entries = await q2(db, `SELECT * FROM weekly_goal_entries WHERE goal_id = ? ORDER BY entry_date, created_at, id`, [input.id]);
         const messages = await q2(db, `SELECT * FROM weekly_goal_messages WHERE goal_id = ? ORDER BY created_at, id`, [input.id]);
         const destinosDaMeta = new Set(res.itens.map((i) => i.destinationId));
-        const dias = res.dias.map((dia2) => {
-          const cargasDia = res.cargas.filter((c) => c.data === dia2);
+        const dias = res.dias.map((dia3) => {
+          const cargasDia = res.cargas.filter((c) => c.data === dia3);
           const doComprador = cargasDia.filter((c) => destinosDaMeta.has(normalizaDestino(c.destinationId) ?? -1));
           return {
-            data: dia2,
+            data: dia3,
             porComprador: res.progresso.itens.map((p) => {
-              const x = p.porDia.find((d2) => d2.data === dia2);
+              const x = p.porDia.find((d2) => d2.data === dia3);
               const item = res.itens.find((i) => i.id === p.itemId);
               return { itemId: p.itemId, comprador: item.destinationName, planejado: x.planejado, carregadas: x.carregadas, entregues: x.entregues };
             }),
@@ -8768,8 +8770,8 @@ var init_weeklyGoals2 = __esm({
               registradoEm: c.registradoEm
             })),
             outrasCargas: cargasDia.length - doComprador.length,
-            relatos: entries.filter((e) => e.entry_date === dia2).map((e) => mapEntry(e)),
-            mensagens: messages.filter((x) => x.msg_date === dia2).map((x) => mapMsg(x))
+            relatos: entries.filter((e) => e.entry_date === dia3).map((e) => mapEntry(e)),
+            mensagens: messages.filter((x) => x.msg_date === dia3).map((x) => mapMsg(x))
           };
         });
         return {
@@ -8804,16 +8806,16 @@ var init_weeklyGoals2 = __esm({
         };
       }),
       // ── Criar meta (gestão) ──
-      create: moduleProcedure(GESTAO2).input(z54.object({
+      create: moduleProcedure(GESTAO2).input(z55.object({
         semana: data,
-        title: z54.string().min(1).max(200),
-        description: z54.string().max(4e3).nullable().optional(),
-        responsibleUserId: z54.number(),
-        supervisorUserIds: z54.array(z54.number()).max(10),
-        itens: z54.array(itemInput).min(1).max(20)
+        title: z55.string().min(1).max(200),
+        description: z55.string().max(4e3).nullable().optional(),
+        responsibleUserId: z55.number(),
+        supervisorUserIds: z55.array(z55.number()).max(10),
+        itens: z55.array(itemInput).min(1).max(20)
       })).mutation(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
-        await ensureTables4(db);
+        const db = await getDbOrThrow7();
+        await ensureTables5(db);
         const sem = weekBounds(input.semana);
         const respNome = await nomeDe(db, input.responsibleUserId);
         const criador = await nomeDe(db, ctx.user.id);
@@ -8822,31 +8824,31 @@ var init_weeklyGoals2 = __esm({
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           [sem.start, sem.end, input.title.trim(), input.description?.trim() || null, input.responsibleUserId, respNome, ctx.user.id, criador]
         );
-        const id = Number(res.insertId);
+        const id2 = Number(res.insertId);
         const sups = Array.from(/* @__PURE__ */ new Set([ctx.user.id, ...input.supervisorUserIds])).filter((u) => u !== input.responsibleUserId);
         for (const uid of sups) {
-          await db.$client.execute(`INSERT IGNORE INTO weekly_goal_supervisors (goal_id, user_id, user_name) VALUES (?, ?, ?)`, [id, uid, await nomeDe(db, uid)]);
+          await db.$client.execute(`INSERT IGNORE INTO weekly_goal_supervisors (goal_id, user_id, user_name) VALUES (?, ?, ?)`, [id2, uid, await nomeDe(db, uid)]);
         }
-        await gravarItens(db, id, sem, input.itens);
-        const itens = await itensDaMeta(db, id);
-        await mensagemSistema(db, id, `Meta criada por ${criador}: ${descreveItens(itens)}. Supervisores: ${(await q2(db, `SELECT user_name FROM weekly_goal_supervisors WHERE goal_id = ?`, [id])).map((s) => s.user_name).join(", ")}.`);
-        await avisar([input.responsibleUserId], "Nova meta semanal", `${input.title} \u2014 ${descreveItens(itens)} (${sem.start.split("-").reverse().join("/")} a ${sem.end.split("-").reverse().join("/")})`, id);
-        await avisar(sups, "Meta semanal criada", `${respNome}: ${descreveItens(itens)}`, id, ctx.user.id);
-        return { id };
+        await gravarItens(db, id2, sem, input.itens);
+        const itens = await itensDaMeta(db, id2);
+        await mensagemSistema(db, id2, `Meta criada por ${criador}: ${descreveItens(itens)}. Supervisores: ${(await q2(db, `SELECT user_name FROM weekly_goal_supervisors WHERE goal_id = ?`, [id2])).map((s) => s.user_name).join(", ")}.`);
+        await avisar([input.responsibleUserId], "Nova meta semanal", `${input.title} \u2014 ${descreveItens(itens)} (${sem.start.split("-").reverse().join("/")} a ${sem.end.split("-").reverse().join("/")})`, id2);
+        await avisar(sups, "Meta semanal criada", `${respNome}: ${descreveItens(itens)}`, id2, ctx.user.id);
+        return { id: id2 };
       }),
       // ── Editar meta (admin/criador): troca itens e registra o antes/depois na linha do tempo ──
-      update: moduleProcedure(GESTAO2).input(z54.object({
-        id: z54.number(),
-        title: z54.string().min(1).max(200),
-        description: z54.string().max(4e3).nullable().optional(),
-        supervisorUserIds: z54.array(z54.number()).max(10),
-        itens: z54.array(itemInput).min(1).max(20)
+      update: moduleProcedure(GESTAO2).input(z55.object({
+        id: z55.number(),
+        title: z55.string().min(1).max(200),
+        description: z55.string().max(4e3).nullable().optional(),
+        supervisorUserIds: z55.array(z55.number()).max(10),
+        itens: z55.array(itemInput).min(1).max(20)
       })).mutation(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
-        await ensureTables4(db);
+        const db = await getDbOrThrow7();
+        await ensureTables5(db);
         const m = await exigirPapel(db, ctx.user, input.id);
-        if (!podeEditarMeta(m.papel)) throw new TRPCError43({ code: "FORBIDDEN", message: "S\xF3 o criador ou o administrador edita a meta" });
-        if (["encerrada", "cancelada"].includes(m.goal.status)) throw new TRPCError43({ code: "BAD_REQUEST", message: "Meta j\xE1 encerrada" });
+        if (!podeEditarMeta(m.papel)) throw new TRPCError44({ code: "FORBIDDEN", message: "S\xF3 o criador ou o administrador edita a meta" });
+        if (["encerrada", "cancelada"].includes(m.goal.status)) throw new TRPCError44({ code: "BAD_REQUEST", message: "Meta j\xE1 encerrada" });
         const antes = descreveItens(await itensDaMeta(db, input.id));
         const tituloAntes = m.goal.title;
         await db.$client.execute(`DELETE FROM weekly_goal_item_days WHERE item_id IN (SELECT id FROM weekly_goal_items WHERE goal_id = ?)`, [input.id]);
@@ -8862,37 +8864,37 @@ var init_weeklyGoals2 = __esm({
         await avisar([m.goal.responsibleUserId], "Meta semanal alterada pela supervis\xE3o", `${await nomeDe(db, ctx.user.id)} alterou a meta: ${input.title} \u2014 ${depois}. Confirme a ci\xEAncia.`, input.id);
         return { success: true };
       }),
-      cancel: moduleProcedure(GESTAO2).input(z54.object({ id: z54.number(), motivo: z54.string().min(1).max(500) })).mutation(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
+      cancel: moduleProcedure(GESTAO2).input(z55.object({ id: z55.number(), motivo: z55.string().min(1).max(500) })).mutation(async ({ ctx, input }) => {
+        const db = await getDbOrThrow7();
         const m = await exigirPapel(db, ctx.user, input.id);
-        if (!podeEditarMeta(m.papel)) throw new TRPCError43({ code: "FORBIDDEN" });
+        if (!podeEditarMeta(m.papel)) throw new TRPCError44({ code: "FORBIDDEN" });
         await db.$client.execute(`UPDATE weekly_goals SET status = 'cancelada', closed_at = NOW(), closed_by = ?, closing_summary = ? WHERE id = ?`, [ctx.user.id, input.motivo, input.id]);
         await mensagemSistema(db, input.id, `Meta cancelada por ${await nomeDe(db, ctx.user.id)}: ${input.motivo}`);
         await avisar([m.goal.responsibleUserId], "Meta semanal cancelada", input.motivo, input.id, ctx.user.id);
         return { success: true };
       }),
       // ── Excluir meta de vez (admin/criador): apaga também relatos, conversa e avisos dela ──
-      delete: moduleProcedure(GESTAO2).input(z54.object({ id: z54.number() })).mutation(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
+      delete: moduleProcedure(GESTAO2).input(z55.object({ id: z55.number() })).mutation(async ({ ctx, input }) => {
+        const db = await getDbOrThrow7();
         const m = await exigirPapel(db, ctx.user, input.id);
-        if (!podeEditarMeta(m.papel)) throw new TRPCError43({ code: "FORBIDDEN", message: "S\xF3 o criador ou o administrador exclui a meta" });
-        const id = input.id;
-        await db.$client.execute(`DELETE FROM weekly_goal_item_days WHERE item_id IN (SELECT id FROM weekly_goal_items WHERE goal_id = ?)`, [id]);
+        if (!podeEditarMeta(m.papel)) throw new TRPCError44({ code: "FORBIDDEN", message: "S\xF3 o criador ou o administrador exclui a meta" });
+        const id2 = input.id;
+        await db.$client.execute(`DELETE FROM weekly_goal_item_days WHERE item_id IN (SELECT id FROM weekly_goal_items WHERE goal_id = ?)`, [id2]);
         for (const t2 of ["weekly_goal_items", "weekly_goal_supervisors", "weekly_goal_entries", "weekly_goal_messages"]) {
-          await db.$client.execute(`DELETE FROM ${t2} WHERE goal_id = ?`, [id]);
+          await db.$client.execute(`DELETE FROM ${t2} WHERE goal_id = ?`, [id2]);
         }
-        await db.$client.execute(`DELETE FROM weekly_goals WHERE id = ?`, [id]);
+        await db.$client.execute(`DELETE FROM weekly_goals WHERE id = ?`, [id2]);
         try {
-          await db.$client.execute(`DELETE FROM notifications WHERE related_type = 'weekly_goal' AND related_id = ?`, [id]);
+          await db.$client.execute(`DELETE FROM notifications WHERE related_type = 'weekly_goal' AND related_id = ?`, [id2]);
         } catch {
         }
         return { success: true };
       }),
       // ── Encerrar a semana com avaliação (supervisor/criador/admin) ──
-      close: moduleProcedure(GESTAO2).input(z54.object({ id: z54.number(), avaliacao: z54.string().min(1).max(2e3) })).mutation(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
+      close: moduleProcedure(GESTAO2).input(z55.object({ id: z55.number(), avaliacao: z55.string().min(1).max(2e3) })).mutation(async ({ ctx, input }) => {
+        const db = await getDbOrThrow7();
         const m = await exigirPapel(db, ctx.user, input.id);
-        if (!podeEncerrar(m.papel)) throw new TRPCError43({ code: "FORBIDDEN" });
+        if (!podeEncerrar(m.papel)) throw new TRPCError44({ code: "FORBIDDEN" });
         const res = await resumoDaMeta(db, m.goal, hojeISO());
         await db.$client.execute(`UPDATE weekly_goals SET status = 'encerrada', closed_at = NOW(), closed_by = ?, closing_summary = ? WHERE id = ?`, [ctx.user.id, input.avaliacao, input.id]);
         await mensagemSistema(db, input.id, `Semana encerrada por ${await nomeDe(db, ctx.user.id)}. Resultado: ${res.progresso.total.carregadas} de ${res.progresso.total.meta} cargas (${res.progresso.total.pct}%). Avalia\xE7\xE3o: ${input.avaliacao}`);
@@ -8900,12 +8902,12 @@ var init_weeklyGoals2 = __esm({
         return { success: true };
       }),
       // ── Ciência do responsável ──
-      acknowledge: moduleProcedure(USO2, GESTAO2).input(z54.object({ id: z54.number(), ack: z54.enum(["de_acordo", "com_ressalva"]), comentario: z54.string().max(1e3).optional() })).mutation(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
+      acknowledge: moduleProcedure(USO2, GESTAO2).input(z55.object({ id: z55.number(), ack: z55.enum(["de_acordo", "com_ressalva"]), comentario: z55.string().max(1e3).optional() })).mutation(async ({ ctx, input }) => {
+        const db = await getDbOrThrow7();
         const m = await exigirPapel(db, ctx.user, input.id);
-        if (!podeDarCiencia(m.papel)) throw new TRPCError43({ code: "FORBIDDEN", message: "S\xF3 o respons\xE1vel d\xE1 ci\xEAncia" });
-        if (m.goal.ack !== "pendente" && m.goal.status !== "em_negociacao") throw new TRPCError43({ code: "BAD_REQUEST", message: "A ci\xEAncia desta meta j\xE1 foi registrada" });
-        if (input.ack === "com_ressalva" && !input.comentario?.trim()) throw new TRPCError43({ code: "BAD_REQUEST", message: "Explique a ressalva" });
+        if (!podeDarCiencia(m.papel)) throw new TRPCError44({ code: "FORBIDDEN", message: "S\xF3 o respons\xE1vel d\xE1 ci\xEAncia" });
+        if (m.goal.ack !== "pendente" && m.goal.status !== "em_negociacao") throw new TRPCError44({ code: "BAD_REQUEST", message: "A ci\xEAncia desta meta j\xE1 foi registrada" });
+        if (input.ack === "com_ressalva" && !input.comentario?.trim()) throw new TRPCError44({ code: "BAD_REQUEST", message: "Explique a ressalva" });
         const novoStatus = input.ack === "de_acordo" ? "em_andamento" : "em_negociacao";
         await db.$client.execute(
           `UPDATE weekly_goals SET ack = ?, ack_at = NOW(), ack_comment = ?, status = ? WHERE id = ? AND status <> 'encerrada' AND status <> 'cancelada'`,
@@ -8918,11 +8920,11 @@ var init_weeklyGoals2 = __esm({
         return { success: true };
       }),
       // ── Supervisão mantém a meta durante a negociação e pede nova confirmação ──
-      keepGoal: moduleProcedure(USO2, GESTAO2).input(z54.object({ id: z54.number(), justificativa: z54.string().min(1).max(1500) })).mutation(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
+      keepGoal: moduleProcedure(USO2, GESTAO2).input(z55.object({ id: z55.number(), justificativa: z55.string().min(1).max(1500) })).mutation(async ({ ctx, input }) => {
+        const db = await getDbOrThrow7();
         const m = await exigirPapel(db, ctx.user, input.id);
-        if (!podeEncerrar(m.papel)) throw new TRPCError43({ code: "FORBIDDEN", message: "S\xF3 a supervis\xE3o responde \xE0 ressalva" });
-        if (m.goal.status !== "em_negociacao") throw new TRPCError43({ code: "BAD_REQUEST", message: "A meta n\xE3o est\xE1 em negocia\xE7\xE3o" });
+        if (!podeEncerrar(m.papel)) throw new TRPCError44({ code: "FORBIDDEN", message: "S\xF3 a supervis\xE3o responde \xE0 ressalva" });
+        if (m.goal.status !== "em_negociacao") throw new TRPCError44({ code: "BAD_REQUEST", message: "A meta n\xE3o est\xE1 em negocia\xE7\xE3o" });
         await db.$client.execute(`UPDATE weekly_goals SET status = 'aguardando_ciencia', ack = 'pendente', ack_at = NULL WHERE id = ?`, [input.id]);
         const nome = await nomeDe(db, ctx.user.id);
         await mensagemSistema(db, input.id, `${nome} manteve a meta: ${input.justificativa.trim()}. O respons\xE1vel precisa confirmar (de acordo ou nova ressalva).`);
@@ -8930,27 +8932,27 @@ var init_weeklyGoals2 = __esm({
         return { success: true };
       }),
       // ── Relato do responsável ──
-      addEntry: moduleProcedure(USO2, GESTAO2).input(z54.object({
-        goalId: z54.number(),
+      addEntry: moduleProcedure(USO2, GESTAO2).input(z55.object({
+        goalId: z55.number(),
         entryDate: data.optional(),
-        kind: z54.enum(KINDS_ENTRY),
-        situacao: z54.enum(["ok", "atencao", "problema"]).default("ok"),
-        body: z54.string().min(1).max(3e3),
-        photoUrls: z54.array(z54.string().url()).max(5).optional()
+        kind: z55.enum(KINDS_ENTRY),
+        situacao: z55.enum(["ok", "atencao", "problema"]).default("ok"),
+        body: z55.string().min(1).max(3e3),
+        photoUrls: z55.array(z55.string().url()).max(5).optional()
       })).mutation(async ({ ctx, input }) => {
-        const db = await getDbOrThrow6();
+        const db = await getDbOrThrow7();
         const m = await exigirPapel(db, ctx.user, input.goalId);
-        if (!podeRelatar(m.papel)) throw new TRPCError43({ code: "FORBIDDEN", message: "S\xF3 o respons\xE1vel registra relatos" });
-        if (["encerrada", "cancelada"].includes(m.goal.status)) throw new TRPCError43({ code: "BAD_REQUEST", message: "Meta encerrada" });
-        if (m.goal.status !== "em_andamento") throw new TRPCError43({ code: "BAD_REQUEST", message: 'A meta s\xF3 segue em andamento depois do acordo: d\xEA o "de acordo" (ou resolva a negocia\xE7\xE3o) antes de relatar' });
-        const dia2 = input.entryDate ?? hojeISO();
+        if (!podeRelatar(m.papel)) throw new TRPCError44({ code: "FORBIDDEN", message: "S\xF3 o respons\xE1vel registra relatos" });
+        if (["encerrada", "cancelada"].includes(m.goal.status)) throw new TRPCError44({ code: "BAD_REQUEST", message: "Meta encerrada" });
+        if (m.goal.status !== "em_andamento") throw new TRPCError44({ code: "BAD_REQUEST", message: 'A meta s\xF3 segue em andamento depois do acordo: d\xEA o "de acordo" (ou resolva a negocia\xE7\xE3o) antes de relatar' });
+        const dia3 = input.entryDate ?? hojeISO();
         const sem = weekBounds(m.goal.weekStart);
-        if (dia2 < sem.start || dia2 > sem.end) throw new TRPCError43({ code: "BAD_REQUEST", message: "Data fora da semana da meta" });
+        if (dia3 < sem.start || dia3 > sem.end) throw new TRPCError44({ code: "BAD_REQUEST", message: "Data fora da semana da meta" });
         const situacao = input.kind === "problema" ? "problema" : input.situacao;
         const nome = await nomeDe(db, ctx.user.id);
         const [res] = await db.$client.execute(
           `INSERT INTO weekly_goal_entries (goal_id, entry_date, kind, situacao, body, photo_urls, author_user_id, author_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [input.goalId, dia2, input.kind, situacao, input.body.trim(), input.photoUrls?.length ? JSON.stringify(input.photoUrls) : null, ctx.user.id, nome]
+          [input.goalId, dia3, input.kind, situacao, input.body.trim(), input.photoUrls?.length ? JSON.stringify(input.photoUrls) : null, ctx.user.id, nome]
         );
         if (input.kind === "problema" || situacao === "problema") {
           await avisar(interessados(m), "Problema informado", `${nome}: ${input.body.trim().slice(0, 140)}`, input.goalId, ctx.user.id);
@@ -8960,34 +8962,34 @@ var init_weeklyGoals2 = __esm({
         return { id: Number(res.insertId) };
       }),
       // ── Conversa (perguntas, respostas, comentários) ──
-      addMessage: moduleProcedure(USO2, GESTAO2).input(z54.object({
-        goalId: z54.number(),
-        kind: z54.enum(["pergunta", "resposta", "comentario"]),
-        body: z54.string().max(3e3).default(""),
-        anexos: z54.array(z54.object({ url: z54.string().url().max(2e3), nome: z54.string().max(255) })).max(5).optional(),
-        entryId: z54.number().optional(),
-        parentId: z54.number().optional(),
+      addMessage: moduleProcedure(USO2, GESTAO2).input(z55.object({
+        goalId: z55.number(),
+        kind: z55.enum(["pergunta", "resposta", "comentario"]),
+        body: z55.string().max(3e3).default(""),
+        anexos: z55.array(z55.object({ url: z55.string().url().max(2e3), nome: z55.string().max(255) })).max(5).optional(),
+        entryId: z55.number().optional(),
+        parentId: z55.number().optional(),
         dia: data.optional(),
-        geral: z54.boolean().optional()
+        geral: z55.boolean().optional()
       })).mutation(async ({ ctx, input }) => {
-        if (!input.body.trim() && !input.anexos?.length) throw new TRPCError43({ code: "BAD_REQUEST", message: "Escreva uma mensagem ou anexe um arquivo" });
-        const db = await getDbOrThrow6();
+        if (!input.body.trim() && !input.anexos?.length) throw new TRPCError44({ code: "BAD_REQUEST", message: "Escreva uma mensagem ou anexe um arquivo" });
+        const db = await getDbOrThrow7();
         const m = await exigirPapel(db, ctx.user, input.goalId);
-        if (!tiposMensagemPermitidos(m.papel).includes(input.kind)) throw new TRPCError43({ code: "FORBIDDEN", message: "Voc\xEA n\xE3o pode enviar este tipo de mensagem" });
+        if (!tiposMensagemPermitidos(m.papel).includes(input.kind)) throw new TRPCError44({ code: "FORBIDDEN", message: "Voc\xEA n\xE3o pode enviar este tipo de mensagem" });
         const nome = await nomeDe(db, ctx.user.id);
         const papel = m.papel === "responsavel" ? "responsavel" : m.papel === "admin" ? "admin" : "supervisor";
-        let dia2 = input.geral ? null : input.dia ?? hojeISO();
+        let dia3 = input.geral ? null : input.dia ?? hojeISO();
         if (input.entryId) {
           const [e] = await q2(db, `SELECT entry_date FROM weekly_goal_entries WHERE id = ? AND goal_id = ?`, [input.entryId, input.goalId]);
-          if (e) dia2 = e.entry_date;
+          if (e) dia3 = e.entry_date;
         }
         if (input.parentId) {
           const [pm] = await q2(db, `SELECT msg_date FROM weekly_goal_messages WHERE id = ? AND goal_id = ?`, [input.parentId, input.goalId]);
-          if (pm) dia2 = pm.msg_date ?? null;
+          if (pm) dia3 = pm.msg_date ?? null;
         }
         const [res] = await db.$client.execute(
           `INSERT INTO weekly_goal_messages (goal_id, entry_id, parent_id, kind, body, author_user_id, author_name, author_role, msg_date, anexos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [input.goalId, input.entryId ?? null, input.parentId ?? null, input.kind, input.body.trim(), ctx.user.id, nome, papel, dia2, input.anexos?.length ? JSON.stringify(input.anexos) : null]
+          [input.goalId, input.entryId ?? null, input.parentId ?? null, input.kind, input.body.trim(), ctx.user.id, nome, papel, dia3, input.anexos?.length ? JSON.stringify(input.anexos) : null]
         );
         if (input.kind === "resposta" && input.parentId) {
           await db.$client.execute(`UPDATE weekly_goal_messages SET answered = 1 WHERE id = ? AND goal_id = ?`, [input.parentId, input.goalId]);
@@ -9002,8 +9004,8 @@ var init_weeklyGoals2 = __esm({
 });
 
 // server/utils/feriadosBrasil.ts
-function toISO(ano, mes, dia2) {
-  return `${ano}-${String(mes).padStart(2, "0")}-${String(dia2).padStart(2, "0")}`;
+function toISO(ano, mes, dia3) {
+  return `${ano}-${String(mes).padStart(2, "0")}-${String(dia3).padStart(2, "0")}`;
 }
 function pascoa(ano) {
   const a = ano % 19;
@@ -9019,11 +9021,11 @@ function pascoa(ano) {
   const l = (32 + 2 * e + 2 * i - h - k) % 7;
   const m = Math.floor((a + 11 * h + 22 * l) / 451);
   const mes = Math.floor((h + l - 7 * m + 114) / 31);
-  const dia2 = (h + l - 7 * m + 114) % 31 + 1;
-  return { mes, dia: dia2 };
+  const dia3 = (h + l - 7 * m + 114) % 31 + 1;
+  return { mes, dia: dia3 };
 }
-function addDiasData(ano, mes, dia2, offset) {
-  const d2 = new Date(Date.UTC(ano, mes - 1, dia2));
+function addDiasData(ano, mes, dia3, offset) {
+  const d2 = new Date(Date.UTC(ano, mes - 1, dia3));
   d2.setUTCDate(d2.getUTCDate() + offset);
   return { ano: d2.getUTCFullYear(), mes: d2.getUTCMonth() + 1, dia: d2.getUTCDate() };
 }
@@ -9049,7 +9051,7 @@ function feriadosDoAno(ano) {
     [12, 25]
     // Natal
   ];
-  for (const [mes, dia2] of fixos) datas.add(toISO(ano, mes, dia2));
+  for (const [mes, dia3] of fixos) datas.add(toISO(ano, mes, dia3));
   const p = pascoa(ano);
   const sextaSanta = addDiasData(ano, p.mes, p.dia, -2);
   const corpusChristi = addDiasData(ano, p.mes, p.dia, 60);
@@ -9067,35 +9069,35 @@ function ehFeriado(dataISO) {
   return cacheAnos.get(ano).has(dataISO);
 }
 function ehDiaUtil(dataISO) {
-  const [ano, mes, dia2] = dataISO.split("-").map(Number);
-  const dow = new Date(Date.UTC(ano, mes - 1, dia2)).getUTCDay();
+  const [ano, mes, dia3] = dataISO.split("-").map(Number);
+  const dow = new Date(Date.UTC(ano, mes - 1, dia3)).getUTCDay();
   if (dow === 0 || dow === 6) return false;
   return !ehFeriado(dataISO);
 }
 function proximoDiaUtil(dataISO) {
-  let [ano, mes, dia2] = dataISO.split("-").map(Number);
+  let [ano, mes, dia3] = dataISO.split("-").map(Number);
   let atual = dataISO;
   while (!ehDiaUtil(atual)) {
-    const d2 = new Date(Date.UTC(ano, mes - 1, dia2));
+    const d2 = new Date(Date.UTC(ano, mes - 1, dia3));
     d2.setUTCDate(d2.getUTCDate() + 1);
     ano = d2.getUTCFullYear();
     mes = d2.getUTCMonth() + 1;
-    dia2 = d2.getUTCDate();
-    atual = toISO(ano, mes, dia2);
+    dia3 = d2.getUTCDate();
+    atual = toISO(ano, mes, dia3);
   }
   return atual;
 }
 function somarDiasUteis(dataISO, dias) {
-  let [ano, mes, dia2] = dataISO.split("-").map(Number);
+  let [ano, mes, dia3] = dataISO.split("-").map(Number);
   let atual = dataISO;
   let restantes = dias;
   while (restantes > 0) {
-    const d2 = new Date(Date.UTC(ano, mes - 1, dia2));
+    const d2 = new Date(Date.UTC(ano, mes - 1, dia3));
     d2.setUTCDate(d2.getUTCDate() + 1);
     ano = d2.getUTCFullYear();
     mes = d2.getUTCMonth() + 1;
-    dia2 = d2.getUTCDate();
-    atual = toISO(ano, mes, dia2);
+    dia3 = d2.getUTCDate();
+    atual = toISO(ano, mes, dia3);
     if (ehDiaUtil(atual)) restantes--;
   }
   return atual;
@@ -9116,8 +9118,8 @@ __export(prazoPagamento_exports, {
   somarDiasCorridos: () => somarDiasCorridos
 });
 function somarDiasCorridos(dataISO, dias) {
-  const { ano, mes, dia: dia2 } = parseDataISO(dataISO);
-  const d2 = new Date(Date.UTC(ano, mes - 1, dia2));
+  const { ano, mes, dia: dia3 } = parseDataISO(dataISO);
+  const d2 = new Date(Date.UTC(ano, mes - 1, dia3));
   d2.setUTCDate(d2.getUTCDate() + dias);
   return toISO2(d2.getUTCFullYear(), d2.getUTCMonth() + 1, d2.getUTCDate());
 }
@@ -9125,20 +9127,20 @@ function normalizarCnpj(cnpj) {
   return (cnpj ?? "").replace(/\D/g, "");
 }
 function parseDataISO(data3) {
-  const [ano, mes, dia2] = data3.split("-").map(Number);
-  return { ano, mes, dia: dia2 };
+  const [ano, mes, dia3] = data3.split("-").map(Number);
+  return { ano, mes, dia: dia3 };
 }
-function toISO2(ano, mes, dia2) {
+function toISO2(ano, mes, dia3) {
   const mm = String(mes).padStart(2, "0");
-  const dd = String(dia2).padStart(2, "0");
+  const dd = String(dia3).padStart(2, "0");
   return `${ano}-${mm}-${dd}`;
 }
 function ultimoDiaDoMes2(ano, mes) {
   return new Date(Date.UTC(ano, mes, 0)).getUTCDate();
 }
 function calcularFaixaMensalRebnic(dataEmissaoISO) {
-  const { ano, mes, dia: dia2 } = parseDataISO(dataEmissaoISO);
-  if (dia2 >= 20) {
+  const { ano, mes, dia: dia3 } = parseDataISO(dataEmissaoISO);
+  if (dia3 >= 20) {
     let anoPagamento = ano;
     let mesPagamento = mes + 1;
     if (mesPagamento > 12) {
@@ -9147,7 +9149,7 @@ function calcularFaixaMensalRebnic(dataEmissaoISO) {
     }
     return toISO2(anoPagamento, mesPagamento, 10);
   }
-  if (dia2 <= 9) {
+  if (dia3 <= 9) {
     return toISO2(ano, mes, 20);
   }
   const ultimoDia = ultimoDiaDoMes2(ano, mes);
@@ -9155,8 +9157,8 @@ function calcularFaixaMensalRebnic(dataEmissaoISO) {
   return toISO2(ano, mes, diaPagamento);
 }
 function calcularQuartaSemanaSeguinte(dataReferenciaISO) {
-  const { ano, mes, dia: dia2 } = parseDataISO(dataReferenciaISO);
-  const d2 = new Date(Date.UTC(ano, mes - 1, dia2));
+  const { ano, mes, dia: dia3 } = parseDataISO(dataReferenciaISO);
+  const d2 = new Date(Date.UTC(ano, mes - 1, dia3));
   const domingoDaSemana = d2.getUTCDay();
   d2.setUTCDate(d2.getUTCDate() - domingoDaSemana);
   d2.setUTCDate(d2.getUTCDate() + 10);
@@ -9402,7 +9404,7 @@ __export(heartbeat_exports, {
   listHeartbeatJobs: () => listHeartbeatJobs,
   updateHeartbeatJob: () => updateHeartbeatJob
 });
-import { TRPCError as TRPCError44 } from "@trpc/server";
+import { TRPCError as TRPCError45 } from "@trpc/server";
 async function createHeartbeatJob(job, userSession) {
   validateCallbackPath(job.path);
   return callForge(
@@ -9452,13 +9454,13 @@ var init_heartbeat = __esm({
     SERVICE = "webdevtoken.v1.WebDevService";
     buildEndpoint = (rpc) => {
       if (!ENV.forgeApiUrl) {
-        throw new TRPCError44({
+        throw new TRPCError45({
           code: "INTERNAL_SERVER_ERROR",
           message: "Heartbeat service URL is not configured (BUILT_IN_FORGE_API_URL)."
         });
       }
       if (!ENV.forgeApiKey) {
-        throw new TRPCError44({
+        throw new TRPCError45({
           code: "INTERNAL_SERVER_ERROR",
           message: "Heartbeat service API key is not configured (BUILT_IN_FORGE_API_KEY)."
         });
@@ -9486,7 +9488,7 @@ var init_heartbeat = __esm({
           body: JSON.stringify(body)
         });
       } catch (error) {
-        throw new TRPCError44({
+        throw new TRPCError45({
           code: "INTERNAL_SERVER_ERROR",
           message: `Heartbeat ${rpc} network error: ${String(error)}`
         });
@@ -9506,7 +9508,7 @@ var init_heartbeat = __esm({
       else if (status === 400 || status === 422) code = "BAD_REQUEST";
       else if (status === 409) code = "CONFLICT";
       else if (status === 429) code = "TOO_MANY_REQUESTS";
-      return new TRPCError44({
+      return new TRPCError45({
         code,
         message: `Heartbeat ${rpc} failed (${status})${detail ? `: ${detail}` : ""}`
       });
@@ -9518,7 +9520,7 @@ var init_heartbeat = __esm({
     };
     validateCallbackPath = (path5) => {
       if (!path5 || !path5.startsWith("/api/scheduled/")) {
-        throw new TRPCError44({
+        throw new TRPCError45({
           code: "BAD_REQUEST",
           message: "callback path must start with /api/scheduled/"
         });
@@ -9796,7 +9798,7 @@ var collaboratorsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Database not available");
-    const { id, photoBase64, password, ...rest } = input;
+    const { id: id2, photoBase64, password, ...rest } = input;
     const updateData = { ...rest };
     if (photoBase64) {
       const result = await cloudinaryUpload(photoBase64, "btree/collaborators");
@@ -9813,8 +9815,8 @@ var collaboratorsRouter = router({
         updateData.userId = userRecord[0].id;
       }
     }
-    await db.update(collaborators).set(updateData).where(eq2(collaborators.id, id));
-    const updated = await db.select().from(collaborators).where(eq2(collaborators.id, id)).limit(1);
+    await db.update(collaborators).set(updateData).where(eq2(collaborators.id, id2));
+    const updated = await db.select().from(collaborators).where(eq2(collaborators.id, id2)).limit(1);
     return updated[0];
   }),
   // Salvar descritor facial (para biometria)
@@ -9980,8 +9982,8 @@ var sectorsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Database not available");
-    const { id, ...data3 } = input;
-    await db.update(sectors).set(data3).where(eq3(sectors.id, id));
+    const { id: id2, ...data3 } = input;
+    await db.update(sectors).set(data3).where(eq3(sectors.id, id2));
     return { success: true };
   }),
   deleteSector: protectedProcedure.input(z4.object({ id: z4.number() })).mutation(async ({ input }) => {
@@ -10146,7 +10148,7 @@ var sectorsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Database not available");
-    const { id, ...data3 } = input;
+    const { id: id2, ...data3 } = input;
     if (data3.imageUrl && data3.imageUrl.startsWith("data:")) {
       const uploaded = await cloudinaryUpload(data3.imageUrl, "btree/equipment");
       data3.imageUrl = uploaded.url;
@@ -10163,7 +10165,7 @@ var sectorsRouter = router({
       const uploaded = await cloudinaryUpload(data3.insuranceUrl, "btree/docs");
       data3.insuranceUrl = uploaded.url;
     }
-    await db.update(equipment).set(data3).where(eq3(equipment.id, id));
+    await db.update(equipment).set(data3).where(eq3(equipment.id, id2));
     return { success: true };
   }),
   deleteEquipment: protectedProcedure.input(z4.object({ id: z4.number() })).mutation(async ({ input }) => {
@@ -10603,7 +10605,7 @@ var cargoLoadsRouter = router({
     unit: z7.string().nullable().optional()
   })).mutation(async ({ input }) => {
     const {
-      id,
+      id: id2,
       name: name2,
       address,
       city,
@@ -10711,7 +10713,7 @@ var cargoLoadsRouter = router({
         params.push(unit || "ton");
       }
       if (setClauses.length === 0) return { success: true };
-      params.push(id);
+      params.push(id2);
       await conn.execute(`UPDATE cargo_destinations SET ${setClauses.join(", ")} WHERE id = ?`, params);
       return { success: true };
     } finally {
@@ -11140,8 +11142,8 @@ var cargoLoadsRouter = router({
           `);
         const rows2 = row;
         if (rows2 && rows2.length > 0 && rows2[0]?.action_code) {
-          const num6 = parseInt(String(rows2[0].action_code).replace("AC-", ""), 10);
-          if (!isNaN(num6)) actionCode = `AC-${String(num6 + 1).padStart(5, "0")}`;
+          const num7 = parseInt(String(rows2[0].action_code).replace("AC-", ""), 10);
+          if (!isNaN(num7)) actionCode = `AC-${String(num7 + 1).padStart(5, "0")}`;
         }
       } catch {
       }
@@ -11370,7 +11372,7 @@ var cargoLoadsRouter = router({
         });
       }
     }
-    const { id, date, deliveryDate, receiverName, thirdPartyContractor, thirdPartyCost, notes, noteQuantity: _noteQuantityInput, noteUnit: _noteUnitInput, invoiceNumber: _invoiceNumberInput, areaId: _inputAreaId, clientName: _inputClientName, ...rest } = input;
+    const { id: id2, date, deliveryDate, receiverName, thirdPartyContractor, thirdPartyCost, notes, noteQuantity: _noteQuantityInput, noteUnit: _noteUnitInput, invoiceNumber: _invoiceNumberInput, areaId: _inputAreaId, clientName: _inputClientName, ...rest } = input;
     if (effectiveInvoiceNumber !== void 0 || input.invoiceNumber !== void 0) rest.invoiceNumber = effectiveInvoiceNumber || null;
     const now = (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " ");
     const updateData = { ...rest, updatedAt: now, clientId: nextClientId, clientName: nextClient.name, areaId: nextAreaId };
@@ -11402,7 +11404,7 @@ var cargoLoadsRouter = router({
         const uploadedUrls = [];
         for (const photo of photos) {
           if (photo.startsWith("data:")) {
-            const uploaded = await cloudinaryUpload(photo, `btree/cargo/${id}`);
+            const uploaded = await cloudinaryUpload(photo, `btree/cargo/${id2}`);
             uploadedUrls.push(uploaded.url);
           } else {
             uploadedUrls.push(photo);
@@ -11418,11 +11420,11 @@ var cargoLoadsRouter = router({
         try {
           await connU.execute(
             `UPDATE cargo_loads cl JOIN fiscal_notes fn ON fn.used_by_cargo_id = cl.id SET cl.fiscal_note_id = fn.id WHERE cl.id = ? AND (cl.fiscal_note_id IS NULL OR cl.fiscal_note_id = 0)`,
-            [id]
+            [id2]
           );
           await connU.execute(
             `UPDATE fiscal_notes fn JOIN cargo_loads cl ON cl.fiscal_note_id = fn.id SET fn.quantity_type = ? WHERE cl.id = ?`,
-            [effectiveNoteUnit, id]
+            [effectiveNoteUnit, id2]
           );
         } finally {
           await connU.end();
@@ -11438,11 +11440,11 @@ var cargoLoadsRouter = router({
         try {
           await conn0.execute(
             `UPDATE cargo_loads cl JOIN fiscal_notes fn ON fn.used_by_cargo_id = cl.id SET cl.fiscal_note_id = fn.id WHERE cl.id = ? AND (cl.fiscal_note_id IS NULL OR cl.fiscal_note_id = 0)`,
-            [id]
+            [id2]
           );
           await conn0.execute(
             `UPDATE fiscal_notes fn JOIN cargo_loads cl ON cl.fiscal_note_id = fn.id SET fn.quantity = ? WHERE cl.id = ?`,
-            [qtyNorm === "" ? null : qtyNorm, id]
+            [qtyNorm === "" ? null : qtyNorm, id2]
           );
         } finally {
           await conn0.end();
@@ -11456,9 +11458,9 @@ var cargoLoadsRouter = router({
         delete updateData[key];
       }
     }
-    console.log("[cargoLoads.update] id:", id, "keys:", Object.keys(updateData), "receiverName:", receiverName);
+    console.log("[cargoLoads.update] id:", id2, "keys:", Object.keys(updateData), "receiverName:", receiverName);
     try {
-      await db.update(cargoLoads).set(updateData).where(eq7(cargoLoads.id, id));
+      await db.update(cargoLoads).set(updateData).where(eq7(cargoLoads.id, id2));
       const extraUpdates = [];
       const extraParams = [];
       if (receiverName !== void 0) {
@@ -11478,7 +11480,7 @@ var cargoLoadsRouter = router({
         extraParams.push(notes || null);
       }
       if (extraUpdates.length > 0) {
-        extraParams.push(id);
+        extraParams.push(id2);
         const conn = await getDirectConnection();
         try {
           await conn.execute(`UPDATE cargo_loads SET ${extraUpdates.join(", ")} WHERE id = ?`, extraParams);
@@ -11498,14 +11500,14 @@ var cargoLoadsRouter = router({
     if (input.status === "entregue") {
       try {
         const { generateFinancialEntriesForCargo: generateFinancialEntriesForCargo2 } = await Promise.resolve().then(() => (init_autoFinancial(), autoFinancial_exports));
-        const [cargo] = await db.select().from(cargoLoads).where(eq7(cargoLoads.id, id)).limit(1);
+        const [cargo] = await db.select().from(cargoLoads).where(eq7(cargoLoads.id, id2)).limit(1);
         if (cargo) {
           await generateFinancialEntriesForCargo2(cargo, ctx.user.id, ctx.user.name);
         }
       } catch (e) {
       }
       try {
-        await autoDeductAdvanceForCargo(db, id);
+        await autoDeductAdvanceForCargo(db, id2);
       } catch (e) {
       }
     }
@@ -12859,7 +12861,7 @@ var machineHoursRouter = router({
         return false;
       });
     }
-    const locIdsRaw = filtered.map((r) => r.workLocationId).filter((id) => id !== null && id !== void 0);
+    const locIdsRaw = filtered.map((r) => r.workLocationId).filter((id2) => id2 !== null && id2 !== void 0);
     const locIds = Array.from(new Set(locIdsRaw));
     let locMap = {};
     if (locIds.length > 0) {
@@ -12904,11 +12906,11 @@ var machineHoursRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError7({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-    const { id, date, ...rest } = input;
+    const { id: id2, date, ...rest } = input;
     await db.update(machineHours).set({
       ...rest,
       ...date ? { date } : {}
-    }).where(eq8(machineHours.id, id));
+    }).where(eq8(machineHours.id, id2));
     return { success: true };
   }),
   deleteHours: protectedProcedure.input(z8.object({ id: z8.number() })).mutation(async ({ ctx, input }) => {
@@ -12991,11 +12993,11 @@ var machineHoursRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError7({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-    const { id, date, ...rest } = input;
+    const { id: id2, date, ...rest } = input;
     await db.update(machineMaintenance).set({
       ...rest,
       ...date ? { date } : {}
-    }).where(eq8(machineMaintenance.id, id));
+    }).where(eq8(machineMaintenance.id, id2));
     return { success: true };
   }),
   deleteMaintenance: protectedProcedure.input(z8.object({ id: z8.number() })).mutation(async ({ ctx, input }) => {
@@ -13022,7 +13024,7 @@ var machineHoursRouter = router({
         return false;
       });
     }
-    const fuelLocIdsRaw = filteredFuel.map((r) => r.workLocationId).filter((id) => id !== null && id !== void 0);
+    const fuelLocIdsRaw = filteredFuel.map((r) => r.workLocationId).filter((id2) => id2 !== null && id2 !== void 0);
     const fuelLocIds = Array.from(new Set(fuelLocIdsRaw));
     let fuelLocMap = {};
     if (fuelLocIds.length > 0) {
@@ -13085,8 +13087,8 @@ var machineHoursRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError7({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-    const { id, ...rest } = input;
-    await db.update(machineFuel).set(rest).where(eq8(machineFuel.id, id));
+    const { id: id2, ...rest } = input;
+    await db.update(machineFuel).set(rest).where(eq8(machineFuel.id, id2));
     return { success: true };
   }),
   deleteFuel: protectedProcedure.input(z8.object({ id: z8.number() })).mutation(async ({ ctx, input }) => {
@@ -13248,11 +13250,11 @@ var machineHoursRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError7({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-    const { id, date, ...rest } = input;
+    const { id: id2, date, ...rest } = input;
     await db.update(equipmentOilRecords).set({
       ...rest,
       ...date ? { date } : {}
-    }).where(eq8(equipmentOilRecords.id, id));
+    }).where(eq8(equipmentOilRecords.id, id2));
     return { success: true };
   }),
   deleteOil: protectedProcedure.input(z8.object({ id: z8.number() })).mutation(async ({ ctx, input }) => {
@@ -13492,9 +13494,9 @@ Registrado por: ${payload.registeredBy}` : ""
 function sanitizeNumeric(value) {
   if (value === null || value === void 0 || value === "") return null;
   const str = String(value).trim().replace(",", ".");
-  const num6 = parseFloat(str);
-  if (isNaN(num6)) return null;
-  return String(num6);
+  const num7 = parseFloat(str);
+  if (isNaN(num7)) return null;
+  return String(num7);
 }
 
 // server/routers/vehicleRecords.ts
@@ -13547,14 +13549,14 @@ var vehicleRecordsRouter = router({
         return allowedLocationIds.includes(r.workLocationId);
       });
     }
-    const userIdsRaw = filtered.map((r) => r.registeredBy).filter((id) => id !== null && id !== void 0);
+    const userIdsRaw = filtered.map((r) => r.registeredBy).filter((id2) => id2 !== null && id2 !== void 0);
     const userIds = Array.from(new Set(userIdsRaw));
     let userMap = {};
     if (userIds.length > 0) {
       const usersData = await db.select({ id: users.id, name: users.name }).from(users).where(inArray3(users.id, userIds));
       userMap = Object.fromEntries(usersData.map((u) => [u.id, u.name]));
     }
-    const locIdsRaw = filtered.map((r) => r.workLocationId).filter((id) => id !== null && id !== void 0);
+    const locIdsRaw = filtered.map((r) => r.workLocationId).filter((id2) => id2 !== null && id2 !== void 0);
     const locIds = Array.from(new Set(locIdsRaw));
     let locMap = {};
     if (locIds.length > 0) {
@@ -13737,7 +13739,7 @@ var vehicleRecordsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError8({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-    const { id, photoBase64, photosBase64, date, ...rest } = input;
+    const { id: id2, photoBase64, photosBase64, date, ...rest } = input;
     let photoUrl;
     let photosJson;
     const photosToUpload = photosBase64?.filter((p) => !!p && p.startsWith("data:")) || [];
@@ -13772,7 +13774,7 @@ var vehicleRecordsRouter = router({
     if (date) updateData.date = date.length === 10 ? `${date} 00:00:00` : new Date(date).toISOString().slice(0, 19).replace("T", " ");
     if (photoUrl !== void 0) updateData.photoUrl = photoUrl;
     if (photosJson !== void 0) updateData.photosJson = photosJson;
-    await db.update(vehicleRecords).set(updateData).where(eq9(vehicleRecords.id, id));
+    await db.update(vehicleRecords).set(updateData).where(eq9(vehicleRecords.id, id2));
     return { success: true };
   }),
   delete: protectedProcedure.input(z9.object({ id: z9.number() })).mutation(async ({ ctx, input }) => {
@@ -13845,13 +13847,13 @@ var partsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError9({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-    const { id, photoBase64, ...rest } = input;
+    const { id: id2, photoBase64, ...rest } = input;
     const updateData = { ...rest, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
     if (photoBase64) {
       const result = await cloudinaryUpload(photoBase64, "btree/parts");
       updateData.photoUrl = result.url;
     }
-    await db.update(parts).set(updateData).where(eq10(parts.id, id));
+    await db.update(parts).set(updateData).where(eq10(parts.id, id2));
     return { success: true };
   }),
   deletePart: protectedProcedure.input(z10.object({ id: z10.number() })).mutation(async ({ ctx, input }) => {
@@ -13989,8 +13991,8 @@ var clientsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError10({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-    const { id, ...rest } = input;
-    await db.update(clients).set({ ...rest, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq11(clients.id, id));
+    const { id: id2, ...rest } = input;
+    await db.update(clients).set({ ...rest, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq11(clients.id, id2));
     return { success: true };
   }),
   delete: protectedProcedure.input(z11.object({ id: z11.number() })).mutation(async ({ ctx, input }) => {
@@ -14064,7 +14066,7 @@ var clientAreasRouter = router({
     const result = await db.transaction(async (tx) => {
       const [existing] = await tx.select().from(clientAreas).where(eq12(clientAreas.id, input.id)).limit(1);
       if (!existing) throw new TRPCError11({ code: "NOT_FOUND", message: "\xC1rea n\xE3o encontrada." });
-      const { id, ...patch } = input;
+      const { id: id2, ...patch } = input;
       const data3 = { ...patch, ...patch.fieldName !== void 0 ? { fieldName: patch.fieldName || null } : {}, ...patch.unitPrice !== void 0 ? { unitPrice: patch.unitPrice.replace(",", ".") } : {} };
       const merged = { ...existing, ...data3 };
       if (merged.agreementStatus === "confirmed") requireConfirmedArea(merged);
@@ -14072,14 +14074,14 @@ var clientAreasRouter = router({
         const [dup] = await tx.select({ id: clientAreas.id }).from(clientAreas).where(and5(eq12(clientAreas.clientId, existing.clientId), eq12(clientAreas.name, merged.name), merged.fieldName ? eq12(clientAreas.fieldName, merged.fieldName) : isNull2(clientAreas.fieldName))).limit(1);
         if (dup) throw new TRPCError11({ code: "CONFLICT", message: "J\xE1 existe uma \xE1rea com esse nome." });
       }
-      await tx.update(clientAreas).set(data3).where(eq12(clientAreas.id, id));
+      await tx.update(clientAreas).set(data3).where(eq12(clientAreas.id, id2));
       if (merged.agreementStatus === "confirmed") {
         await tx.update(cargoLoads).set({
           agreedUnit: merged.unit,
           agreedUnitPrice: String(merged.unitPrice),
           agreedPaymentMethod: merged.paymentMethod,
           agreedPaymentTermDays: merged.paymentTermDays
-        }).where(and5(eq12(cargoLoads.clientId, existing.clientId), eq12(cargoLoads.areaId, id), isNull2(cargoLoads.agreedUnitPrice)));
+        }).where(and5(eq12(cargoLoads.clientId, existing.clientId), eq12(cargoLoads.areaId, id2), isNull2(cargoLoads.agreedUnitPrice)));
       }
       if (patch.name !== void 0 || patch.fieldName !== void 0) {
         const [client] = await tx.select({ name: clients.name }).from(clients).where(eq12(clients.id, existing.clientId)).limit(1);
@@ -14323,10 +14325,10 @@ async function areaLabelMap(db) {
   const areas = await listAreas(db);
   return new Map(areas.map((area) => [area.id, area.name]));
 }
-async function assertExistingAreaScope(db, table, id, requestedArea, clientId) {
+async function assertExistingAreaScope(db, table, id2, requestedArea, clientId) {
   if (requestedArea === void 0) return null;
   const normalized = normalizePortalAreaId(requestedArea);
-  const [row] = await db.select().from(table).where(eq13(table.id, id)).limit(1);
+  const [row] = await db.select().from(table).where(eq13(table.id, id2)).limit(1);
   if (!row) throw new TRPCError12({ code: "NOT_FOUND", message: "Registro n\xE3o encontrado." });
   const stored = normalizePortalAreaId(row.areaId);
   if (stored !== normalized) {
@@ -14552,13 +14554,13 @@ var clientPortalRouter = router({
     const [existing] = await db.select().from(clientPayments).where(eq13(clientPayments.id, input.id)).limit(1);
     if (!existing) throw new TRPCError12({ code: "NOT_FOUND", message: "Pagamento n\xE3o encontrado." });
     await assertExistingAreaScope(db, clientPayments, input.id, input.areaId, existing.clientId);
-    const { id, areaId, paidAt, dueDate, grossAmount, netAmount, ...rest } = input;
+    const { id: id2, areaId, paidAt, dueDate, grossAmount, netAmount, ...rest } = input;
     const updateData = { ...rest };
     if (grossAmount !== void 0 || netAmount !== void 0) updateData.amount = netAmount ?? grossAmount;
     if (paidAt !== void 0) updateData.paidDate = toDateValue(paidAt);
     if (dueDate !== void 0) updateData.dueDate = toDateValue(dueDate);
     const areaCol = areaColumn(clientPayments);
-    await db.update(clientPayments).set(updateData).where(eq13(clientPayments.id, id));
+    await db.update(clientPayments).set(updateData).where(eq13(clientPayments.id, id2));
     return { success: true, areaId: normalizePortalAreaId(existing.areaId) };
   }),
   deleteReplanting: protectedProcedure.input(z13.object({ id: z13.number(), areaId: z13.number().nullable().optional() })).mutation(async ({ input }) => {
@@ -15295,7 +15297,7 @@ var attendanceRouter = router({
           return false;
         });
       }
-      const userIdsRaw = filtered.map((r) => r.registeredBy).filter((id) => id !== null && id !== void 0);
+      const userIdsRaw = filtered.map((r) => r.registeredBy).filter((id2) => id2 !== null && id2 !== void 0);
       const userIds = Array.from(new Set(userIdsRaw));
       let userMap = {};
       if (userIds.length > 0) {
@@ -16139,14 +16141,14 @@ var chainsawsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("DB unavailable");
-    const { id, imageUrl: rawImageUrl, ...data3 } = input;
+    const { id: id2, imageUrl: rawImageUrl, ...data3 } = input;
     let imageUrl = rawImageUrl;
     if (imageUrl && imageUrl.startsWith("data:")) {
       const { cloudinaryUpload: cloudinaryUpload2 } = await Promise.resolve().then(() => (init_cloudinary(), cloudinary_exports));
       const result = await cloudinaryUpload2(imageUrl, "btree/chainsaws");
       imageUrl = result.url;
     }
-    await db.update(chainsaws).set({ ...data3, ...imageUrl !== void 0 ? { imageUrl } : {} }).where(eq20(chainsaws.id, id));
+    await db.update(chainsaws).set({ ...data3, ...imageUrl !== void 0 ? { imageUrl } : {} }).where(eq20(chainsaws.id, id2));
     return { success: true };
   }),
   delete: protectedProcedure.input(z20.object({ id: z20.number() })).mutation(async ({ input }) => {
@@ -16450,7 +16452,7 @@ var chainsawPartsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("DB unavailable");
-    const { id, imageUrl: rawImageUrl, ...data3 } = input;
+    const { id: id2, imageUrl: rawImageUrl, ...data3 } = input;
     let imageUrl = rawImageUrl;
     if (imageUrl && imageUrl.startsWith("data:")) {
       const { cloudinaryUpload: cloudinaryUpload2 } = await Promise.resolve().then(() => (init_cloudinary(), cloudinary_exports));
@@ -16458,7 +16460,7 @@ var chainsawPartsRouter = router({
       imageUrl = result.url;
     }
     const updateData = { ...data3, ...imageUrl !== void 0 ? { imageUrl } : {} };
-    await db.update(chainsawParts).set(updateData).where(eq20(chainsawParts.id, id));
+    await db.update(chainsawParts).set(updateData).where(eq20(chainsawParts.id, id2));
     return { success: true };
   }),
   delete: protectedProcedure.input(z20.object({ id: z20.number() })).mutation(async ({ input }) => {
@@ -16796,7 +16798,7 @@ var extraExpensesRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("DB unavailable");
-    const { id, ...fields } = input;
+    const { id: id2, ...fields } = input;
     await db.update(extraExpenses).set({
       ...fields.date !== void 0 && { date: fields.date },
       ...fields.category !== void 0 && { category: fields.category },
@@ -16807,7 +16809,7 @@ var extraExpensesRouter = router({
       ...fields.notes !== void 0 && { notes: fields.notes },
       ...fields.workLocationId !== void 0 && { workLocationId: fields.workLocationId || null },
       ...fields.equipmentId !== void 0 && { equipmentId: fields.equipmentId || null }
-    }).where(eq21(extraExpenses.id, id));
+    }).where(eq21(extraExpenses.id, id2));
     return { success: true };
   }),
   delete: protectedProcedure.input(z21.object({ id: z21.number() })).mutation(async ({ input }) => {
@@ -17127,14 +17129,14 @@ var financialRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("DB unavailable");
-    const { id, date, ...rest } = input;
+    const { id: id2, date, ...rest } = input;
     const updateData = { ...rest };
     if (date) {
       const dateObj = new Date(date);
       updateData.date = dateObj.toISOString().slice(0, 10);
       updateData.referenceMonth = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}`;
     }
-    await db.update(financialEntries).set(updateData).where(eq22(financialEntries.id, id));
+    await db.update(financialEntries).set(updateData).where(eq22(financialEntries.id, id2));
     return { success: true };
   }),
   // ──   // ── Excluir lançamento ───────────────────────────────────────────
@@ -17617,8 +17619,8 @@ var gpsLocationsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("DB unavailable");
-    const { id, ...rest } = input;
-    const [area] = await db.select({ clientId: clientAreas.clientId }).from(clientAreas).where(eq25(clientAreas.workLocationId, id)).limit(1);
+    const { id: id2, ...rest } = input;
+    const [area] = await db.select({ clientId: clientAreas.clientId }).from(clientAreas).where(eq25(clientAreas.workLocationId, id2)).limit(1);
     if (area && rest.clientId !== void 0 && rest.clientId !== area.clientId) {
       throw new Error("Este local pertence a uma \xE1rea do cliente e n\xE3o pode ser transferido para outro cliente.");
     }
@@ -17630,7 +17632,7 @@ var gpsLocationsRouter = router({
     if (rest.clientId !== void 0) updateData.clientId = rest.clientId;
     if (rest.notes !== void 0) updateData.notes = rest.notes;
     if (rest.isActive !== void 0) updateData.isActive = rest.isActive;
-    await db.update(gpsLocations).set(updateData).where(eq25(gpsLocations.id, id));
+    await db.update(gpsLocations).set(updateData).where(eq25(gpsLocations.id, id2));
     return { success: true };
   }),
   // ── Excluir local ────────────────────────────────────────────────────────
@@ -18193,7 +18195,7 @@ var auditDataRouter = router({
     const allLocations = await db.select({ id: gpsLocations.id, name: gpsLocations.name }).from(gpsLocations);
     const locMap = {};
     for (const l of allLocations) locMap[l.id] = l.name;
-    const locName = (id) => id ? locMap[id] ?? `Local #${id}` : null;
+    const locName = (id2) => id2 ? locMap[id2] ?? `Local #${id2}` : null;
     const matchLocal = (locId) => !input.localId || locId === input.localId;
     const matchCat = (cat) => !input.categoria || input.categoria === cat;
     if (input.tipo === "todos" || input.tipo === "custo") {
@@ -19754,7 +19756,7 @@ var freightRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError22({ code: "INTERNAL_SERVER_ERROR" });
-    const { id, ...data3 } = input;
+    const { id: id2, ...data3 } = input;
     await db.update(freightCalculations).set({
       cargoLoadId: data3.cargoLoadId || null,
       date: data3.date || void 0,
@@ -19780,7 +19782,7 @@ var freightRouter = router({
       totalRevenue: data3.totalRevenue || null,
       profit: data3.profit || null,
       notes: data3.notes || null
-    }).where(eq30(freightCalculations.id, id));
+    }).where(eq30(freightCalculations.id, id2));
     return { success: true };
   }),
   delete: protectedProcedure.input(z31.object({ id: z31.number() })).mutation(async ({ input }) => {
@@ -20088,7 +20090,7 @@ var fuelSuppliersRouter = router({
   })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError23({ code: "INTERNAL_SERVER_ERROR" });
-    const { id, ...data3 } = input;
+    const { id: id2, ...data3 } = input;
     const updateData = {};
     if (data3.name !== void 0) updateData.name = data3.name;
     if (data3.tradeName !== void 0) updateData.tradeName = data3.tradeName;
@@ -20111,17 +20113,17 @@ var fuelSuppliersRouter = router({
     if (data3.vendorName !== void 0) updateData.vendorName = data3.vendorName;
     if (data3.managerName !== void 0) updateData.managerName = data3.managerName;
     if (data3.pricePerLiter !== void 0) {
-      const [existing] = await db.select({ pricePerLiter: fuelSuppliers.pricePerLiter }).from(fuelSuppliers).where(eq31(fuelSuppliers.id, id));
+      const [existing] = await db.select({ pricePerLiter: fuelSuppliers.pricePerLiter }).from(fuelSuppliers).where(eq31(fuelSuppliers.id, id2));
       if (existing && existing.pricePerLiter !== data3.pricePerLiter) {
         await db.insert(fuelPriceHistory).values({
-          supplierId: id,
+          supplierId: id2,
           oldPrice: existing.pricePerLiter,
           newPrice: data3.pricePerLiter,
           changedBy: ctx.user?.id || null
         });
       }
     }
-    await db.update(fuelSuppliers).set(updateData).where(eq31(fuelSuppliers.id, id));
+    await db.update(fuelSuppliers).set(updateData).where(eq31(fuelSuppliers.id, id2));
     return { success: true };
   }),
   priceHistory: moduleProcedure("fornecedores-combustivel", "relatorios-combustivel").input(z32.object({ supplierId: z32.number().optional() })).query(async ({ ctx, input }) => {
@@ -20416,12 +20418,12 @@ Retorne APENAS o JSON, sem texto adicional. Se um campo n\xE3o for encontrado, u
   })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError23({ code: "INTERNAL_SERVER_ERROR" });
-    const { id, ...data3 } = input;
+    const { id: id2, ...data3 } = input;
     const updateData = {};
     for (const [key, val] of Object.entries(data3)) {
       if (val !== void 0) updateData[key] = val;
     }
-    await db.update(fuelInvoices).set(updateData).where(eq31(fuelInvoices.id, id));
+    await db.update(fuelInvoices).set(updateData).where(eq31(fuelInvoices.id, id2));
     return { success: true };
   }),
   markInvoicePaid: moduleProcedure("contas-pagar-combustivel").input(z32.object({
@@ -20619,14 +20621,14 @@ var thirdPartyContractorsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError24({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-    const { id, ...rest } = input;
+    const { id: id2, ...rest } = input;
     const updateData = {};
     if (rest.name !== void 0) updateData.name = rest.name.trim();
     if (rest.ratePerM3 !== void 0) updateData.ratePerM3 = rest.ratePerM3.replace(",", ".");
     if (rest.phone !== void 0) updateData.phone = rest.phone || null;
     if (rest.notes !== void 0) updateData.notes = rest.notes || null;
     if (rest.isActive !== void 0) updateData.isActive = rest.isActive;
-    await db.update(thirdPartyContractors).set(updateData).where(eq32(thirdPartyContractors.id, id));
+    await db.update(thirdPartyContractors).set(updateData).where(eq32(thirdPartyContractors.id, id2));
     return { success: true };
   }),
   delete: protectedProcedure.input(z33.object({ id: z33.number() })).mutation(async ({ input }) => {
@@ -20808,8 +20810,8 @@ var freightCyclesRouter = router({
   ).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError26({ code: "INTERNAL_SERVER_ERROR" });
-    const { id, ...rest } = input;
-    await db.update(farmGeofences).set(rest).where(eq34(farmGeofences.id, id));
+    const { id: id2, ...rest } = input;
+    await db.update(farmGeofences).set(rest).where(eq34(farmGeofences.id, id2));
     return { ok: true };
   }),
   /** Remove geofence */
@@ -21232,14 +21234,14 @@ var suppliersRouter = router({
         throw new TRPCError27({ code: "CONFLICT", message: `J\xE1 existe outro fornecedor com esse CNPJ: "${existing[0].companyName}".` });
       }
     }
-    const { id, name: name2, active, categoryIds, ...rest } = input;
+    const { id: id2, name: name2, active, categoryIds, ...rest } = input;
     await db.update(suppliers).set({
       companyName: name2,
       ...rest,
       email: rest.email || void 0,
       active: active !== void 0 ? active : void 0
-    }).where(eq35(suppliers.id, id));
-    await syncSupplierCategories(db, id, categoryIds);
+    }).where(eq35(suppliers.id, id2));
+    await syncSupplierCategories(db, id2, categoryIds);
     return { success: true };
   }),
   // Permanent delete
@@ -21283,11 +21285,11 @@ var suppliersRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError27({ code: "INTERNAL_SERVER_ERROR" });
-    const { id, ...rest } = input;
+    const { id: id2, ...rest } = input;
     await db.update(supplierContacts).set({
       ...rest,
       email: rest.email || void 0
-    }).where(eq35(supplierContacts.id, id));
+    }).where(eq35(supplierContacts.id, id2));
     return { success: true };
   }),
   deleteContact: moduleProcedure("fornecedores").input(z36.object({ id: z36.number() })).mutation(async ({ input }) => {
@@ -21355,10 +21357,124 @@ init_db();
 init_notifications();
 import { z as z37 } from "zod";
 import { TRPCError as TRPCError28 } from "@trpc/server";
+
+// server/utils/stockCodes.ts
+function normalizeScan(raw) {
+  return String(raw ?? "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+}
+function idFromSku(code) {
+  const m = normalizeScan(code).match(/^BT[- ]?(\d{1,10})$/);
+  if (!m) return null;
+  const id2 = parseInt(m[1], 10);
+  return id2 > 0 ? id2 : null;
+}
+function eanChecksum(code) {
+  if (!/^\d+$/.test(code) || ![8, 12, 13, 14].includes(code.length)) return null;
+  const d2 = code.split("").map(Number);
+  const check = d2.pop();
+  const sum = d2.reverse().reduce((a, n, i) => a + n * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - sum % 10) % 10 === check;
+}
+var norm = (s) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/([a-z])(\d)/g, "$1 $2").replace(/(\d)([a-z])/g, "$1 $2").replace(/[^a-z0-9]+/g, " ").trim();
+var STOP = /* @__PURE__ */ new Set(["de", "da", "do", "para", "com", "e"]);
+var tokens = (s) => s.split(" ").filter((t2) => t2.length > 1 && !STOP.has(t2));
+function similarNames(name2, others, limit = 5) {
+  const a = norm(name2);
+  if (a.length < 3) return [];
+  const ta = new Set(tokens(a));
+  const out = [];
+  for (const o of others) {
+    const b = norm(o.name);
+    if (!b) continue;
+    let score = 0;
+    if (a === b) score = 1;
+    else if (a.includes(b) || b.includes(a)) score = 0.9;
+    else {
+      const tb = new Set(tokens(b));
+      const inter = Array.from(ta).filter((t2) => tb.has(t2)).length;
+      const uni = new Set(Array.from(ta).concat(Array.from(tb))).size;
+      score = uni ? inter / uni : 0;
+    }
+    if (score >= 0.6) out.push({ id: o.id, name: o.name, score });
+  }
+  return out.sort((x, y) => y.score - x.score).slice(0, limit).map(({ id: id2, name: name3 }) => ({ id: id2, name: name3 }));
+}
+var MOTIVOS_SAIDA = {
+  manutencao: "Manuten\xE7\xE3o de equipamento",
+  operacao: "Uso na opera\xE7\xE3o",
+  epi: "EPI / uniforme",
+  escritorio: "Consumo do escrit\xF3rio",
+  perda: "Perda ou quebra",
+  outro: "Outro"
+};
+var MOTIVOS_SAIDA_CODES = Object.keys(MOTIVOS_SAIDA);
+function planoEstorno(m) {
+  switch (m.type) {
+    case "saida":
+      return m.fromLocationId ? { from: null, to: m.fromLocationId } : { erro: "Sa\xEDda sem local de origem." };
+    case "entrada":
+    case "devolucao":
+      return m.toLocationId ? { from: m.toLocationId, to: null } : { erro: "Movimento sem local de destino." };
+    case "transferencia":
+      return m.fromLocationId && m.toLocationId ? { from: m.toLocationId, to: m.fromLocationId } : { erro: "Transfer\xEAncia sem origem ou destino." };
+    case "ajuste":
+      return { erro: "Ajuste de contagem n\xE3o se estorna: fa\xE7a um novo ajuste." };
+    case "estorno":
+      return { erro: "Um estorno n\xE3o pode ser estornado." };
+    default:
+      return { erro: "Tipo de movimento n\xE3o permite estorno." };
+  }
+}
+function restanteDevolvivel(saida, jaDevolvido) {
+  return Math.max(0, Math.round((saida - jaDevolvido) * 1e3) / 1e3);
+}
+
+// server/routers/stock.ts
+var codesReady = null;
+async function ensureCodes(pool) {
+  const [t2] = await pool.execute(`SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'stock_products'`);
+  if (!Number(t2[0]?.n)) return;
+  const [c] = await pool.execute(`SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'stock_products' AND column_name = 'sku'`);
+  if (!Number(c[0]?.n)) {
+    await pool.execute(`ALTER TABLE stock_products ADD COLUMN sku VARCHAR(16) GENERATED ALWAYS AS (CONCAT('BT-', IF(id < 1000000, LPAD(id, 6, '0'), id))) VIRTUAL`);
+  }
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS stock_product_barcodes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      product_id INT NOT NULL,
+      barcode VARCHAR(64) NOT NULL,
+      kind VARCHAR(12) NOT NULL DEFAULT 'ean',
+      pack_qty DECIMAL(14,3) NOT NULL DEFAULT 1,
+      created_by INT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY stock_barcode_unique (barcode),
+      KEY stock_barcode_product (product_id)
+    )`);
+  const addCol = async (table, col, def) => {
+    const [x] = await pool.execute(`SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`, [table, col]);
+    if (!Number(x[0]?.n)) await pool.execute(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+  };
+  await addCol("stock_movements", "reason_code", "VARCHAR(20) NULL");
+  await addCol("stock_movements", "origin_movement_id", "INT NULL");
+  const [ix] = await pool.execute(`SELECT COUNT(*) AS n FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'stock_movements' AND index_name = 'stock_movements_origin_idx'`);
+  if (!Number(ix[0]?.n)) await pool.execute(`ALTER TABLE stock_movements ADD INDEX stock_movements_origin_idx (origin_movement_id)`);
+  await addCol("stock_loans", "reason_code", "VARCHAR(20) NULL");
+  await addCol("stock_loans", "closed_note", "VARCHAR(300) NULL");
+  const [st] = await pool.execute(`SELECT column_type AS t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'stock_loans' AND column_name = 'status'`);
+  if (!String(st[0]?.t ?? "").includes("cancelada")) {
+    await pool.execute(`ALTER TABLE stock_loans MODIFY COLUMN status ENUM('aberta','devolvida','baixada','cancelada') NOT NULL DEFAULT 'aberta'`);
+  }
+}
 async function getPool() {
   const db = await getDb();
   if (!db) throw new TRPCError28({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
-  return db.$client;
+  const pool = db.$client;
+  if (!codesReady) codesReady = ensureCodes(pool).catch((e) => {
+    codesReady = null;
+    throw e;
+  });
+  await codesReady;
+  return pool;
 }
 async function withTx(fn) {
   const pool = await getPool();
@@ -21384,6 +21500,7 @@ function parseQuantity(text2) {
   const n = parseFloat(m[0]);
   return isNaN(n) || n <= 0 ? null : n;
 }
+var sameBrand = (a, b) => normName(String(a ?? "")) === normName(String(b ?? ""));
 var normName = (s) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 async function lockBalance(conn, productId, locationId) {
   await conn.execute(
@@ -21407,8 +21524,8 @@ async function insertMovement(conn, m) {
     `INSERT INTO stock_movements
       (product_id, type, quantity, from_location_id, to_location_id, unit_cost, supplier_id, purchase_request_id,
        purchase_request_item_id, destination_equipment_id, destination_collaborator_id, destination_note, reason,
-       performed_by, balance_after)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       performed_by, balance_after, reason_code, origin_movement_id)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       m.productId,
       m.type,
@@ -21424,7 +21541,9 @@ async function insertMovement(conn, m) {
       m.destinationNote ?? null,
       m.reason ?? null,
       m.performedBy,
-      m.balanceAfter != null ? m.balanceAfter.toFixed(3) : null
+      m.balanceAfter != null ? m.balanceAfter.toFixed(3) : null,
+      m.reasonCode ?? null,
+      m.originMovementId ?? null
     ]
   );
   return res.insertId;
@@ -21440,6 +21559,16 @@ async function requireProductAndLocation(conn, productId, locationIds) {
   }
 }
 var qtyInput = z37.number().positive("Quantidade deve ser maior que zero");
+async function assertBarcodeFree(conn, barcode) {
+  const [rows2] = await conn.execute(
+    `SELECT p.name, p.sku FROM stock_product_barcodes x JOIN stock_products p ON p.id = x.product_id WHERE x.barcode = ? LIMIT 1`,
+    [barcode]
+  );
+  if (rows2[0]) throw new TRPCError28({ code: "CONFLICT", message: `Esse c\xF3digo de barras j\xE1 pertence a "${rows2[0].name}" (${rows2[0].sku}).` });
+}
+function barcodeWarning(barcode) {
+  return eanChecksum(barcode) === false ? "O d\xEDgito verificador desse c\xF3digo n\xE3o confere. Se foi lido pela c\xE2mera, confira se leu certo." : null;
+}
 function contentFactor(productUnit, density, content, contentUnit, itemName) {
   const u = (productUnit || "").trim().toLowerCase();
   if (u !== "l" && u !== "kg" && u !== "m") return 1;
@@ -21481,24 +21610,90 @@ var stockRouter = router({
     const pool = await getPool();
     const [rows2] = await pool.execute(`
       SELECT p.*, c.name AS categoryName,
+        (SELECT GROUP_CONCAT(x.barcode SEPARATOR ',') FROM stock_product_barcodes x WHERE x.product_id = p.id) AS barcodesText,
         COALESCE((SELECT SUM(b.quantity) FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id WHERE b.product_id = p.id), 0) AS totalQuantity
       FROM stock_products p LEFT JOIN purchase_categories c ON c.id = p.category_id
       ORDER BY p.active DESC, p.name`);
     return rows2.map((r) => ({ ...r, belowMin: num2(r.min_stock) > 0 && num2(r.totalQuantity) < num2(r.min_stock) }));
   }),
-  createProduct: moduleProcedure("estoque").input(z37.object({ name: z37.string().min(1).max(255), code: z37.string().max(50).optional(), brand: z37.string().max(100).optional(), tracksWeight: z37.boolean().optional(), densityKgL: z37.number().positive().nullable().optional(), unit: z37.string().min(1).max(20).default("un"), categoryId: z37.number().nullable().optional(), minStock: z37.number().min(0).default(0), notes: z37.string().optional() })).mutation(async ({ input }) => {
+  createProduct: moduleProcedure("estoque").input(z37.object({ barcode: z37.string().max(64).optional(), packQty: z37.number().positive().optional(), name: z37.string().min(1).max(255), code: z37.string().max(50).optional(), brand: z37.string().trim().min(1, "Informe a marca do produto").max(100), tracksWeight: z37.boolean().optional(), densityKgL: z37.number().positive().nullable().optional(), unit: z37.string().min(1).max(20).default("un"), categoryId: z37.number().nullable().optional(), minStock: z37.number().min(0).default(0), notes: z37.string().optional() })).mutation(async ({ input, ctx }) => {
+    await getPool();
+    const barcode = normalizeScan(input.barcode);
+    return withTx(async (conn) => {
+      const [dup] = await conn.execute(`SELECT id, name, brand FROM stock_products`);
+      const exists = dup.find((p) => normName(p.name) === normName(input.name) && sameBrand(p.brand, input.brand));
+      if (exists) throw new TRPCError28({ code: "CONFLICT", message: `J\xE1 existe o produto "${exists.name}" da marca ${exists.brand || "(sem marca)"}. Para o mesmo nome, use outra marca.` });
+      if (barcode) await assertBarcodeFree(conn, barcode);
+      const [r] = await conn.execute(
+        `INSERT INTO stock_products (name, code, brand, tracks_weight, density_kg_l, unit, category_id, min_stock, notes) VALUES (?,?,?,?,?,?,?,?,?)`,
+        [input.name.trim(), input.code || null, input.brand?.trim() || null, input.tracksWeight ? 1 : 0, input.tracksWeight && input.densityKgL ? input.densityKgL.toFixed(3) : null, input.unit, input.categoryId ?? null, input.minStock.toFixed(3), input.notes ?? null]
+      );
+      if (barcode) {
+        await conn.execute(
+          `INSERT INTO stock_product_barcodes (product_id, barcode, kind, pack_qty, created_by) VALUES (?,?,?,?,?)`,
+          [r.insertId, barcode, eanChecksum(barcode) === null ? "interno" : "ean", (input.packQty ?? 1).toFixed(3), ctx.user.id]
+        );
+      }
+      return { id: r.insertId, warning: barcode ? barcodeWarning(barcode) : null };
+    });
+  }),
+  // ───────── SKU / código de barras ─────────
+  // Resolve o que foi lido (código de barras, SKU ou código do fornecedor) para o produto.
+  findByCode: moduleProcedure("estoque", "compras").input(z37.object({ code: z37.string().min(1).max(64) })).query(async ({ input }) => {
     const pool = await getPool();
-    const [dup] = await pool.execute(`SELECT id, name FROM stock_products`);
-    const exists = dup.find((p) => normName(p.name) === normName(input.name));
-    if (exists) throw new TRPCError28({ code: "CONFLICT", message: `J\xE1 existe o produto "${exists.name}" no cat\xE1logo.` });
-    const [r] = await pool.execute(
-      `INSERT INTO stock_products (name, code, brand, tracks_weight, density_kg_l, unit, category_id, min_stock, notes) VALUES (?,?,?,?,?,?,?,?,?)`,
-      [input.name.trim(), input.code || null, input.brand?.trim() || null, input.tracksWeight ? 1 : 0, input.tracksWeight && input.densityKgL ? input.densityKgL.toFixed(3) : null, input.unit, input.categoryId ?? null, input.minStock.toFixed(3), input.notes ?? null]
-    );
-    return { id: r.insertId };
+    const code = normalizeScan(input.code);
+    const base = `SELECT p.id, p.name, p.sku, p.unit, p.brand, p.active, p.tracks_weight AS tracksWeight,
+          COALESCE((SELECT SUM(b.quantity) FROM stock_balances b WHERE b.product_id = p.id), 0) AS totalQuantity`;
+    const [byBarcode] = await pool.execute(`${base}, x.pack_qty AS packQty FROM stock_product_barcodes x JOIN stock_products p ON p.id = x.product_id WHERE x.barcode = ? LIMIT 1`, [code]);
+    if (byBarcode[0]) return { code, matchedBy: "barcode", product: { ...byBarcode[0], packQty: num2(byBarcode[0].packQty) || 1 } };
+    const skuId = idFromSku(code);
+    if (skuId) {
+      const [bySku] = await pool.execute(`${base}, 1 AS packQty FROM stock_products p WHERE p.id = ? LIMIT 1`, [skuId]);
+      if (bySku[0]) return { code, matchedBy: "sku", product: bySku[0] };
+    }
+    const [bySupplier] = await pool.execute(`${base}, 1 AS packQty FROM stock_products p WHERE UPPER(TRIM(p.code)) = ? ORDER BY p.active DESC, p.id LIMIT 2`, [code]);
+    if (bySupplier.length === 1) return { code, matchedBy: "supplierCode", product: bySupplier[0] };
+    return { code, matchedBy: null, product: null, ambiguous: bySupplier.length > 1 };
+  }),
+  listBarcodes: moduleProcedure("estoque", "compras").input(z37.object({ productId: z37.number() })).query(async ({ input }) => {
+    const pool = await getPool();
+    const [rows2] = await pool.execute(`SELECT id, barcode, kind, pack_qty AS packQty, created_at AS createdAt FROM stock_product_barcodes WHERE product_id = ? ORDER BY id`, [input.productId]);
+    return rows2.map((r) => ({ ...r, packQty: num2(r.packQty) }));
+  }),
+  addBarcode: moduleProcedure("estoque").input(z37.object({ productId: z37.number(), barcode: z37.string().min(1).max(64), packQty: z37.number().positive().max(1e5).default(1) })).mutation(async ({ input, ctx }) => {
+    await getPool();
+    const barcode = normalizeScan(input.barcode);
+    if (!barcode) throw new TRPCError28({ code: "BAD_REQUEST", message: "Informe o c\xF3digo de barras." });
+    if (idFromSku(barcode)) throw new TRPCError28({ code: "BAD_REQUEST", message: "Esse formato \xE9 reservado ao SKU interno (BT-000000). Use o c\xF3digo impresso na embalagem." });
+    return withTx(async (conn) => {
+      const [p] = await conn.execute(`SELECT id FROM stock_products WHERE id = ? FOR UPDATE`, [input.productId]);
+      if (!p[0]) throw new TRPCError28({ code: "NOT_FOUND", message: "Produto n\xE3o encontrado" });
+      await assertBarcodeFree(conn, barcode);
+      await conn.execute(
+        `INSERT INTO stock_product_barcodes (product_id, barcode, kind, pack_qty, created_by) VALUES (?,?,?,?,?)`,
+        [input.productId, barcode, eanChecksum(barcode) === null ? "interno" : "ean", input.packQty.toFixed(3), ctx.user.id]
+      );
+      return { warning: barcodeWarning(barcode) };
+    });
+  }),
+  removeBarcode: moduleProcedure("estoque").input(z37.object({ id: z37.number() })).mutation(async ({ input }) => {
+    const pool = await getPool();
+    await pool.execute(`DELETE FROM stock_product_barcodes WHERE id = ?`, [input.id]);
+    return { success: true };
+  }),
+  // Aviso de produto parecido já cadastrado (antes de criar um duplicado).
+  similarProducts: moduleProcedure("estoque").input(z37.object({ name: z37.string().max(255), excludeId: z37.number().optional() })).query(async ({ input }) => {
+    const pool = await getPool();
+    const [rows2] = await pool.execute(`SELECT id, name, sku FROM stock_products`);
+    const found = similarNames(input.name, rows2.filter((r) => r.id !== input.excludeId));
+    const bySku = new Map(rows2.map((r) => [r.id, r.sku]));
+    return found.map((f) => ({ ...f, sku: bySku.get(f.id) }));
   }),
   updateProduct: moduleProcedure("estoque").input(z37.object({ id: z37.number(), name: z37.string().min(1).max(255), code: z37.string().max(50).optional(), brand: z37.string().max(100).optional(), tracksWeight: z37.boolean().optional(), densityKgL: z37.number().positive().nullable().optional(), unit: z37.string().min(1).max(20), categoryId: z37.number().nullable().optional(), minStock: z37.number().min(0), notes: z37.string().optional(), active: z37.boolean().optional() })).mutation(async ({ input }) => {
     const pool = await getPool();
+    const [others] = await pool.execute(`SELECT id, name, brand FROM stock_products WHERE id <> ?`, [input.id]);
+    const clash = others.find((p) => normName(p.name) === normName(input.name) && sameBrand(p.brand, input.brand));
+    if (clash) throw new TRPCError28({ code: "CONFLICT", message: `J\xE1 existe "${clash.name}" da marca ${clash.brand || "(sem marca)"}.` });
     await pool.execute(
       `UPDATE stock_products SET name=?, code=?, brand=?, tracks_weight=COALESCE(?, tracks_weight), density_kg_l=?, unit=?, category_id=?, min_stock=?, notes=?, active=COALESCE(?, active) WHERE id=?`,
       [input.name.trim(), input.code || null, input.brand?.trim() || null, input.tracksWeight === void 0 ? null : input.tracksWeight ? 1 : 0, input.tracksWeight === false || !input.densityKgL ? null : input.densityKgL.toFixed(3), input.unit, input.categoryId ?? null, input.minStock.toFixed(3), input.notes ?? null, input.active === void 0 ? null : input.active ? 1 : 0, input.id]
@@ -21569,7 +21764,8 @@ var stockRouter = router({
       params.push(input.locationId);
     }
     const [rows2] = await pool.execute(`
-        SELECT b.product_id AS productId, b.location_id AS locationId, b.quantity, p.name AS productName, p.unit, p.code,
+        SELECT b.product_id AS productId, b.location_id AS locationId, b.quantity, CONCAT(p.name, IF(p.brand IS NULL OR p.brand = '', '', CONCAT(' \xB7 ', p.brand))) AS productName, p.unit, p.code, p.sku,
+               (SELECT GROUP_CONCAT(x.barcode SEPARATOR ',') FROM stock_product_barcodes x WHERE x.product_id = p.id) AS barcodesText,
                p.min_stock AS minStock, c.name AS categoryName, l.name AS locationName, l.type AS locationType
         FROM stock_balances b JOIN stock_products p ON p.id = b.product_id JOIN stock_locations l ON l.id = b.location_id
         LEFT JOIN purchase_categories c ON c.id = p.category_id
@@ -21616,8 +21812,13 @@ var stockRouter = router({
     const [rows2] = await pool.execute(`
         SELECT m.id, m.product_id AS productId, m.type, m.quantity, m.unit_cost AS unitCost, m.balance_after AS balanceAfter,
                m.reason, m.destination_note AS destinationNote, m.created_at AS createdAt,
+               m.reason_code AS reasonCode, m.origin_movement_id AS originMovementId,
+               (SELECT COUNT(*) FROM stock_movements e WHERE e.origin_movement_id = m.id AND e.type = 'estorno') AS reversedCount,
+               COALESCE((SELECT SUM(d.quantity) FROM stock_movements d WHERE d.origin_movement_id = m.id AND d.type = 'devolucao'), 0) AS returnedQty,
+               (SELECT COUNT(*) FROM stock_loans sl WHERE sl.return_movement_id = m.id OR sl.exit_movement_id = m.id) AS isLoanConsumption,
+               m.from_location_id AS fromLocationId, m.to_location_id AS toLocationId,
                m.purchase_request_id AS purchaseRequestId, pr.title AS purchaseRequestTitle,
-               p.name AS productName, p.unit, lf.name AS fromLocationName, lt.name AS toLocationName,
+               CONCAT(p.name, IF(p.brand IS NULL OR p.brand = '', '', CONCAT(' \xB7 ', p.brand))) AS productName, p.unit, lf.name AS fromLocationName, lt.name AS toLocationName,
                COALESCE((SELECT c.name FROM collaborators c WHERE c.user_id = m.performed_by ORDER BY c.id LIMIT 1), pu.name) AS performedByName,
                dc.name AS destinationCollaboratorName, de.name AS destinationEquipmentName, s.company_name AS supplierName
         FROM stock_movements m
@@ -21757,6 +21958,7 @@ var stockRouter = router({
     productId: z37.number().optional(),
     newProductName: z37.string().min(1).max(255).optional(),
     newProductUnit: z37.string().min(1).max(20).optional(),
+    newProductBrand: z37.string().max(100).optional(),
     newProductCategoryId: z37.number().nullable().optional(),
     locationId: z37.number(),
     quantity: qtyInput,
@@ -21766,18 +21968,24 @@ var stockRouter = router({
     if (!input.productId && !input.newProductName?.trim()) {
       throw new TRPCError28({ code: "BAD_REQUEST", message: "Selecione um produto do cat\xE1logo ou informe o nome de um novo." });
     }
+    if (!input.productId && !input.newProductBrand?.trim()) {
+      throw new TRPCError28({ code: "BAD_REQUEST", message: "Informe a marca do produto novo." });
+    }
+    if (!input.productId && !(input.unitCost != null && input.unitCost > 0)) {
+      throw new TRPCError28({ code: "BAD_REQUEST", message: "Informe o custo unit\xE1rio do produto novo (maior que zero)." });
+    }
     return withTx(async (conn) => {
       let productId = input.productId ?? null;
       if (!productId) {
         const name2 = input.newProductName.trim();
-        const [existing] = await conn.execute(`SELECT id, name FROM stock_products`);
-        const dup = existing.find((p) => normName(p.name) === normName(name2));
+        const [existing] = await conn.execute(`SELECT id, name, brand FROM stock_products`);
+        const dup = existing.find((p) => normName(p.name) === normName(name2) && sameBrand(p.brand, input.newProductBrand));
         if (dup) {
           productId = dup.id;
         } else {
           const [r] = await conn.execute(
-            `INSERT INTO stock_products (name, unit, category_id) VALUES (?,?,?)`,
-            [name2, input.newProductUnit?.trim() || "un", input.newProductCategoryId ?? null]
+            `INSERT INTO stock_products (name, brand, unit, category_id) VALUES (?,?,?,?)`,
+            [name2, input.newProductBrand.trim(), input.newProductUnit?.trim() || "un", input.newProductCategoryId ?? null]
           );
           productId = r.insertId;
         }
@@ -21786,7 +21994,7 @@ var stockRouter = router({
       const balance = await lockBalance(conn, productId, input.locationId);
       const newBalance = balance + input.quantity;
       await setBalance(conn, productId, input.locationId, newBalance);
-      const id = await insertMovement(conn, {
+      const id2 = await insertMovement(conn, {
         productId,
         type: "entrada",
         quantity: input.quantity,
@@ -21796,7 +22004,7 @@ var stockRouter = router({
         performedBy: ctx.user.id,
         balanceAfter: newBalance
       });
-      return { id, productId, balanceAfter: newBalance };
+      return { id: id2, productId, balanceAfter: newBalance };
     });
   }),
   // ───────── Saída / transferência / ajuste ─────────
@@ -21808,8 +22016,12 @@ var stockRouter = router({
     destinationCollaboratorId: z37.number().nullable().optional(),
     destinationNote: z37.string().max(255).optional(),
     reason: z37.string().optional(),
+    reasonCode: z37.enum(MOTIVOS_SAIDA_CODES, { required_error: "Escolha o motivo da sa\xEDda" }),
     grossWeightOut: z37.number().positive().optional()
   })).mutation(async ({ input, ctx }) => {
+    if (input.reasonCode === "outro" && (input.reason || "").trim().length < 3) {
+      throw new TRPCError28({ code: "BAD_REQUEST", message: 'Motivo "Outro": descreva o motivo nos detalhes.' });
+    }
     if (!input.destinationEquipmentId && !input.destinationCollaboratorId && !(input.destinationNote || "").trim()) {
       throw new TRPCError28({ code: "BAD_REQUEST", message: "Informe pra onde/quem levou o item (equipamento, colaborador ou destino)." });
     }
@@ -21820,22 +22032,42 @@ var stockRouter = router({
       const balance = await lockBalance(conn, input.productId, input.locationId);
       if (tracksWeight) {
         if (!input.grossWeightOut) throw new TRPCError28({ code: "BAD_REQUEST", message: "Informe o peso na balan\xE7a na sa\xEDda." });
+        if (!input.quantity) throw new TRPCError28({ code: "BAD_REQUEST", message: "Informe a quantidade retirada (na unidade do estoque, ex.: 20 L do balde)." });
         if (balance <= 1e-9) throw new TRPCError28({ code: "BAD_REQUEST", message: "Sem saldo desse produto nesse local." });
+        if (input.quantity > balance + 1e-9) throw new TRPCError28({ code: "BAD_REQUEST", message: `Saldo insuficiente nesse local (dispon\xEDvel: ${balance}).` });
+        const newBalance2 = balance - input.quantity;
         const [r] = await conn.execute(
-          `INSERT INTO stock_loans (product_id, location_id, gross_weight_out, destination_collaborator_id, destination_equipment_id, destination_note, reason, created_by)
-             VALUES (?,?,?,?,?,?,?,?)`,
+          `INSERT INTO stock_loans (product_id, location_id, gross_weight_out, quantity_taken, destination_collaborator_id, destination_equipment_id, destination_note, reason, created_by, reason_code)
+             VALUES (?,?,?,?,?,?,?,?,?,?)`,
           [
             input.productId,
             input.locationId,
             input.grossWeightOut.toFixed(3),
+            input.quantity.toFixed(3),
             input.destinationCollaboratorId ?? null,
             input.destinationEquipmentId ?? null,
             input.destinationNote?.trim() || null,
             input.reason ?? null,
-            ctx.user.id
+            ctx.user.id,
+            input.reasonCode
           ]
         );
-        return { id: r.insertId, balanceAfter: balance };
+        await setBalance(conn, input.productId, input.locationId, newBalance2);
+        const movId = await insertMovement(conn, {
+          productId: input.productId,
+          type: "saida",
+          quantity: input.quantity,
+          fromLocationId: input.locationId,
+          destinationEquipmentId: input.destinationEquipmentId,
+          destinationCollaboratorId: input.destinationCollaboratorId,
+          destinationNote: input.destinationNote?.trim() || null,
+          reasonCode: input.reasonCode,
+          reason: `Retirada por peso #${r.insertId} (saiu ${input.grossWeightOut} kg na balan\xE7a)${input.reason ? `: ${input.reason}` : ""}`,
+          performedBy: ctx.user.id,
+          balanceAfter: newBalance2
+        });
+        await conn.execute(`UPDATE stock_loans SET exit_movement_id = ? WHERE id = ?`, [movId, r.insertId]);
+        return { id: r.insertId, balanceAfter: newBalance2 };
       }
       if (!input.quantity) throw new TRPCError28({ code: "BAD_REQUEST", message: "Informe a quantidade." });
       if (input.quantity > balance + 1e-9) {
@@ -21843,7 +22075,7 @@ var stockRouter = router({
       }
       const newBalance = balance - input.quantity;
       await setBalance(conn, input.productId, input.locationId, newBalance);
-      const id = await insertMovement(conn, {
+      const id2 = await insertMovement(conn, {
         productId: input.productId,
         type: "saida",
         quantity: input.quantity,
@@ -21852,21 +22084,21 @@ var stockRouter = router({
         destinationCollaboratorId: input.destinationCollaboratorId,
         destinationNote: input.destinationNote?.trim() || null,
         reason: input.reason ?? null,
+        reasonCode: input.reasonCode,
         performedBy: ctx.user.id,
         balanceAfter: newBalance
       });
-      return { id, balanceAfter: newBalance };
+      return { id: id2, balanceAfter: newBalance };
     });
   }),
   // Retiradas de produtos controlados por peso (líquidos/pastas), em aberto ou já devolvidas.
-  loans: moduleProcedure("estoque").input(z37.object({ status: z37.enum(["aberta", "devolvida"]).optional(), productId: z37.number().optional() }).optional()).query(async ({ input }) => {
+  loans: moduleProcedure("estoque").input(z37.object({ status: z37.enum(["aberta", "devolvida", "cancelada"]).optional(), productId: z37.number().optional() }).optional()).query(async ({ input }) => {
     const pool = await getPool();
     const where = [];
     const params = [];
-    if (input?.status) {
-      where.push("l.status = ?");
-      params.push(input.status);
-    }
+    if (input?.status === "aberta") where.push("l.status = 'aberta'");
+    else if (input?.status === "devolvida") where.push("l.status IN ('devolvida','baixada')");
+    else if (input?.status === "cancelada") where.push("l.status = 'cancelada'");
     if (input?.productId) {
       where.push("l.product_id = ?");
       params.push(input.productId);
@@ -21874,7 +22106,8 @@ var stockRouter = router({
     const [rows2] = await pool.execute(`
         SELECT l.id, l.product_id AS productId, l.location_id AS locationId,
                l.gross_weight_out AS grossWeightOut, l.status, l.gross_weight_in AS grossWeightIn, l.consumed, l.consumed_stock AS consumedStock, p.density_kg_l AS densityKgL,
-               l.created_at AS createdAt, l.returned_at AS returnedAt, p.name AS productName, p.unit,
+               l.created_at AS createdAt, l.returned_at AS returnedAt, CONCAT(p.name, IF(p.brand IS NULL OR p.brand = '', '', CONCAT(' \xB7 ', p.brand))) AS productName, p.unit,
+               l.reason_code AS reasonCode, l.closed_note AS closedNote, l.created_by AS createdById, l.quantity_taken AS quantityTaken, l.exit_movement_id AS exitMovementId, DATEDIFF(NOW(), l.created_at) AS ageDays, l.reason AS reason,
                loc.name AS locationName,
                COALESCE((SELECT c.name FROM collaborators c WHERE c.user_id = l.created_by ORDER BY c.id LIMIT 1), cu.name) AS createdByName,
                COALESCE((SELECT c.name FROM collaborators c WHERE c.user_id = l.returned_by ORDER BY c.id LIMIT 1), ru.name) AS returnedByName,
@@ -21908,6 +22141,38 @@ var stockRouter = router({
       const density = num2(dp[0]?.density_kg_l);
       const unitLabel = dp[0]?.unit || "kg";
       const used = density > 0 ? Number((usedKg / density).toFixed(3)) : usedKg;
+      if (loan.exit_movement_id) {
+        const taken = num2(loan.quantity_taken);
+        if (used > taken + 1e-6) {
+          throw new TRPCError28({ code: "BAD_REQUEST", message: `O consumo calculado (${used.toFixed(3)} ${unitLabel}) passa da quantidade retirada (${taken} ${unitLabel}). Confira os pesos.` });
+        }
+        const remaining = Math.round((taken - used) * 1e3) / 1e3;
+        const bal = await lockBalance(conn, loan.product_id, loan.location_id);
+        let backId = null;
+        let after = bal;
+        if (remaining > 1e-9) {
+          after = bal + remaining;
+          await setBalance(conn, loan.product_id, loan.location_id, after);
+          backId = await insertMovement(conn, {
+            productId: loan.product_id,
+            type: "devolucao",
+            quantity: remaining,
+            toLocationId: loan.location_id,
+            destinationEquipmentId: loan.destination_equipment_id,
+            destinationCollaboratorId: loan.destination_collaborator_id,
+            destinationNote: loan.destination_note,
+            reason: `Devolu\xE7\xE3o da retirada #${loan.id}: voltaram ${remaining} ${unitLabel} (saiu ${out} kg, voltou ${input.grossWeightIn} kg na balan\xE7a; consumo ${usedKg.toFixed(3)} kg)`,
+            performedBy: ctx.user.id,
+            balanceAfter: after,
+            originMovementId: loan.exit_movement_id
+          });
+        }
+        await conn.execute(
+          `UPDATE stock_loans SET status = 'devolvida', gross_weight_in = ?, consumed = ?, consumed_stock = ?, return_movement_id = ?, returned_by = ?, returned_at = NOW() WHERE id = ?`,
+          [input.grossWeightIn.toFixed(3), usedKg.toFixed(3), used.toFixed(3), backId, ctx.user.id, loan.id]
+        );
+        return { consumed: used, consumedKg: usedKg, unit: unitLabel, balanceAfter: after, returned: remaining };
+      }
       const balance = await lockBalance(conn, loan.product_id, loan.location_id);
       if (used > balance + 1e-9) {
         throw new TRPCError28({ code: "BAD_REQUEST", message: `Consumo (${used.toFixed(3)} ${unitLabel}) maior que o saldo do local (${balance}). Confira os pesos ou ajuste o estoque.` });
@@ -21925,6 +22190,7 @@ var stockRouter = router({
           destinationEquipmentId: loan.destination_equipment_id,
           destinationCollaboratorId: loan.destination_collaborator_id,
           destinationNote: loan.destination_note,
+          reasonCode: loan.reason_code ?? null,
           reason: `Consumo da retirada #${loan.id} (saiu ${out} kg, voltou ${input.grossWeightIn} kg = ${usedKg.toFixed(3)} kg${density > 0 ? ` \xF7 ${density} kg/L` : ""})${loan.reason ? " \u2014 " + loan.reason : ""}`,
           performedBy: ctx.user.id,
           balanceAfter: newBalance
@@ -21935,6 +22201,177 @@ var stockRouter = router({
         [input.grossWeightIn.toFixed(3), usedKg.toFixed(3), used.toFixed(3), movId, ctx.user.id, loan.id]
       );
       return { consumed: used, consumedKg: usedKg, unit: unitLabel, balanceAfter: newBalance };
+    });
+  }),
+  // ───────── Estorno (responsável): desfaz um movimento com outro movimento oposto, ligado ao original ─────────
+  reverseMovement: moduleProcedure("estoque-responsavel").input(z37.object({ movementId: z37.number(), reason: z37.string().trim().min(3, "Informe o motivo do estorno").max(500) })).mutation(async ({ input, ctx }) => {
+    return withTx(async (conn) => {
+      const [ms] = await conn.execute(`SELECT * FROM stock_movements WHERE id = ? FOR UPDATE`, [input.movementId]);
+      const m = ms[0];
+      if (!m) throw new TRPCError28({ code: "NOT_FOUND", message: "Movimento n\xE3o encontrado" });
+      if (m.purchase_request_id) throw new TRPCError28({ code: "BAD_REQUEST", message: "Entrada de compra se corrige na pr\xF3pria solicita\xE7\xE3o de compra." });
+      const [loanRow] = await conn.execute(`SELECT id FROM stock_loans WHERE return_movement_id = ? OR exit_movement_id = ? LIMIT 1`, [m.id, m.id]);
+      if (loanRow[0]) throw new TRPCError28({ code: "BAD_REQUEST", message: "Esse movimento pertence a uma retirada por peso. Use a devolu\xE7\xE3o, o cancelamento ou, se o saldo estiver errado, um ajuste." });
+      const plan = planoEstorno({ type: m.type, quantity: num2(m.quantity), fromLocationId: m.from_location_id, toLocationId: m.to_location_id });
+      if ("erro" in plan) throw new TRPCError28({ code: "BAD_REQUEST", message: plan.erro });
+      const [done] = await conn.execute(`SELECT type FROM stock_movements WHERE origin_movement_id = ? AND type IN ('estorno','devolucao')`, [m.id]);
+      if (done.some((x) => x.type === "estorno")) throw new TRPCError28({ code: "BAD_REQUEST", message: "Esse movimento j\xE1 foi estornado." });
+      if (done.some((x) => x.type === "devolucao")) throw new TRPCError28({ code: "BAD_REQUEST", message: "Essa sa\xEDda j\xE1 tem devolu\xE7\xE3o. Estorne a devolu\xE7\xE3o antes." });
+      const qty = num2(m.quantity);
+      const ids = [plan.from, plan.to].filter((x) => !!x).sort((a, b) => a - b);
+      const bal = {};
+      for (const lid of ids) bal[lid] = await lockBalance(conn, m.product_id, lid);
+      let after = 0;
+      if (plan.from) {
+        if (qty > bal[plan.from] + 1e-9) throw new TRPCError28({ code: "BAD_REQUEST", message: `Saldo insuficiente para estornar (dispon\xEDvel: ${bal[plan.from]}). O item j\xE1 foi usado.` });
+        after = bal[plan.from] - qty;
+        await setBalance(conn, m.product_id, plan.from, after);
+      }
+      if (plan.to) {
+        after = bal[plan.to] + qty;
+        await setBalance(conn, m.product_id, plan.to, after);
+      }
+      const id2 = await insertMovement(conn, {
+        productId: m.product_id,
+        type: "estorno",
+        quantity: qty,
+        fromLocationId: plan.from,
+        toLocationId: plan.to,
+        reason: `Estorno do movimento #${m.id}: ${input.reason}`,
+        performedBy: ctx.user.id,
+        balanceAfter: after,
+        originMovementId: m.id
+      });
+      return { id: id2 };
+    });
+  }),
+  // ───────── Devolução de produto comum: volta ao estoque ligada à saída original ─────────
+  returnExit: moduleProcedure("estoque").input(z37.object({ movementId: z37.number(), quantity: qtyInput, locationId: z37.number().optional(), reason: z37.string().trim().max(500).optional() })).mutation(async ({ input, ctx }) => {
+    return withTx(async (conn) => {
+      const [ms] = await conn.execute(`SELECT * FROM stock_movements WHERE id = ? FOR UPDATE`, [input.movementId]);
+      const m = ms[0];
+      if (!m) throw new TRPCError28({ code: "NOT_FOUND", message: "Sa\xEDda n\xE3o encontrada" });
+      if (m.type !== "saida") throw new TRPCError28({ code: "BAD_REQUEST", message: "S\xF3 se devolve uma sa\xEDda." });
+      const [loanRow] = await conn.execute(`SELECT id FROM stock_loans WHERE return_movement_id = ? OR exit_movement_id = ? LIMIT 1`, [m.id, m.id]);
+      if (loanRow[0]) throw new TRPCError28({ code: "BAD_REQUEST", message: "Produto controlado por peso devolve pela aba Devolu\xE7\xF5es." });
+      const [rel] = await conn.execute(`SELECT type, quantity FROM stock_movements WHERE origin_movement_id = ? AND type IN ('estorno','devolucao')`, [m.id]);
+      if (rel.some((x) => x.type === "estorno")) throw new TRPCError28({ code: "BAD_REQUEST", message: "Essa sa\xEDda j\xE1 foi estornada." });
+      const jaDevolvido = rel.filter((x) => x.type === "devolucao").reduce((a, x) => a + num2(x.quantity), 0);
+      const restante = restanteDevolvivel(num2(m.quantity), jaDevolvido);
+      if (input.quantity > restante + 1e-9) throw new TRPCError28({ code: "BAD_REQUEST", message: `S\xF3 d\xE1 para devolver at\xE9 ${restante} dessa sa\xEDda.` });
+      const loc = input.locationId ?? m.from_location_id;
+      await requireProductAndLocation(conn, m.product_id, [loc]);
+      const balance = await lockBalance(conn, m.product_id, loc);
+      const after = balance + input.quantity;
+      await setBalance(conn, m.product_id, loc, after);
+      const id2 = await insertMovement(conn, {
+        productId: m.product_id,
+        type: "devolucao",
+        quantity: input.quantity,
+        toLocationId: loc,
+        destinationEquipmentId: m.destination_equipment_id,
+        destinationCollaboratorId: m.destination_collaborator_id,
+        destinationNote: m.destination_note,
+        reason: `Devolu\xE7\xE3o da sa\xEDda #${m.id}${input.reason ? `: ${input.reason}` : ""}`,
+        performedBy: ctx.user.id,
+        balanceAfter: after,
+        originMovementId: m.id
+      });
+      return { id: id2, remaining: restanteDevolvivel(restante, input.quantity) };
+    });
+  }),
+  // ───────── Cancelar retirada lançada por engano (não mexe no saldo e não conta como baixa) ─────────
+  // Responsável/admin cancelam qualquer retirada em aberto; quem lançou cancela a própria em até 24 h.
+  cancelLoan: moduleProcedure("estoque").input(z37.object({ loanId: z37.number(), reason: z37.string().trim().min(3, "Informe o motivo do cancelamento").max(300) })).mutation(async ({ input, ctx }) => {
+    const perms = ctx.user.role === "admin" ? { modules: null } : await resolveUserPermissions(ctx.user.id, ctx.user.role);
+    const isResp = perms.modules === null || perms.modules.includes("estoque-responsavel");
+    return withTx(async (conn) => {
+      const [ls] = await conn.execute(`SELECT *, TIMESTAMPDIFF(HOUR, created_at, NOW()) AS horas FROM stock_loans WHERE id = ? FOR UPDATE`, [input.loanId]);
+      const loan = ls[0];
+      if (!loan) throw new TRPCError28({ code: "NOT_FOUND", message: "Retirada n\xE3o encontrada" });
+      if (loan.status !== "aberta") throw new TRPCError28({ code: "BAD_REQUEST", message: "S\xF3 d\xE1 para cancelar uma retirada ainda em aberto." });
+      if (!isResp && !(loan.created_by === ctx.user.id && num2(loan.horas) < 24)) {
+        throw new TRPCError28({ code: "FORBIDDEN", message: "S\xF3 o respons\xE1vel pelo estoque cancela retirada de outra pessoa ou com mais de 24 horas." });
+      }
+      if (loan.exit_movement_id) {
+        const taken = num2(loan.quantity_taken);
+        const bal = await lockBalance(conn, loan.product_id, loan.location_id);
+        await setBalance(conn, loan.product_id, loan.location_id, bal + taken);
+        await insertMovement(conn, {
+          productId: loan.product_id,
+          type: "estorno",
+          quantity: taken,
+          toLocationId: loan.location_id,
+          reason: `Cancelamento da retirada #${loan.id}: ${input.reason}`,
+          performedBy: ctx.user.id,
+          balanceAfter: bal + taken,
+          originMovementId: loan.exit_movement_id
+        });
+      }
+      await conn.execute(`UPDATE stock_loans SET status = 'cancelada', returned_by = ?, returned_at = NOW(), closed_note = ? WHERE id = ?`, [ctx.user.id, input.reason, loan.id]);
+      return { success: true };
+    });
+  }),
+  // ───────── Baixa de retirada por peso que não voltou (responsável) ─────────
+  writeOffLoan: moduleProcedure("estoque-responsavel").input(z37.object({ loanId: z37.number(), consumedQuantity: z37.number().min(0), reason: z37.string().trim().min(3, "Informe o motivo da baixa").max(300) })).mutation(async ({ input, ctx }) => {
+    return withTx(async (conn) => {
+      const [ls] = await conn.execute(`SELECT * FROM stock_loans WHERE id = ? FOR UPDATE`, [input.loanId]);
+      const loan = ls[0];
+      if (!loan) throw new TRPCError28({ code: "NOT_FOUND", message: "Retirada n\xE3o encontrada" });
+      if (loan.status !== "aberta") throw new TRPCError28({ code: "BAD_REQUEST", message: "Essa retirada j\xE1 foi encerrada." });
+      if (loan.exit_movement_id) {
+        const taken = num2(loan.quantity_taken);
+        if (input.consumedQuantity > taken + 1e-9) throw new TRPCError28({ code: "BAD_REQUEST", message: `Maior que a quantidade retirada (${taken}).` });
+        const remaining = Math.round((taken - input.consumedQuantity) * 1e3) / 1e3;
+        let backId = null;
+        if (remaining > 1e-9) {
+          const bal = await lockBalance(conn, loan.product_id, loan.location_id);
+          await setBalance(conn, loan.product_id, loan.location_id, bal + remaining);
+          backId = await insertMovement(conn, {
+            productId: loan.product_id,
+            type: "devolucao",
+            quantity: remaining,
+            toLocationId: loan.location_id,
+            destinationEquipmentId: loan.destination_equipment_id,
+            destinationCollaboratorId: loan.destination_collaborator_id,
+            destinationNote: loan.destination_note,
+            reason: `Baixa da retirada #${loan.id}: ${input.reason} (voltaram ${remaining} ao estoque)`,
+            performedBy: ctx.user.id,
+            balanceAfter: bal + remaining,
+            originMovementId: loan.exit_movement_id
+          });
+        }
+        await conn.execute(
+          `UPDATE stock_loans SET status = 'baixada', consumed_stock = ?, return_movement_id = ?, returned_by = ?, returned_at = NOW(), closed_note = ? WHERE id = ?`,
+          [input.consumedQuantity.toFixed(3), backId, ctx.user.id, input.reason, loan.id]
+        );
+        return { success: true };
+      }
+      let movId = null;
+      if (input.consumedQuantity > 1e-9) {
+        const balance = await lockBalance(conn, loan.product_id, loan.location_id);
+        if (input.consumedQuantity > balance + 1e-9) throw new TRPCError28({ code: "BAD_REQUEST", message: `Quantidade maior que o saldo do local (${balance}).` });
+        const after = balance - input.consumedQuantity;
+        await setBalance(conn, loan.product_id, loan.location_id, after);
+        movId = await insertMovement(conn, {
+          productId: loan.product_id,
+          type: "saida",
+          quantity: input.consumedQuantity,
+          fromLocationId: loan.location_id,
+          destinationEquipmentId: loan.destination_equipment_id,
+          destinationCollaboratorId: loan.destination_collaborator_id,
+          destinationNote: loan.destination_note,
+          reasonCode: loan.reason_code ?? null,
+          reason: `Baixa sem devolu\xE7\xE3o da retirada #${loan.id}: ${input.reason}`,
+          performedBy: ctx.user.id,
+          balanceAfter: after
+        });
+      }
+      await conn.execute(
+        `UPDATE stock_loans SET status = 'baixada', consumed_stock = ?, return_movement_id = ?, returned_by = ?, returned_at = NOW(), closed_note = ? WHERE id = ?`,
+        [input.consumedQuantity.toFixed(3), movId, ctx.user.id, input.reason, loan.id]
+      );
+      return { success: true };
     });
   }),
   transfer: moduleProcedure("estoque").input(z37.object({ productId: z37.number(), fromLocationId: z37.number(), toLocationId: z37.number(), quantity: qtyInput, collaboratorId: z37.number().nullable().optional(), reason: z37.string().optional() })).mutation(async ({ input, ctx }) => {
@@ -21950,7 +22387,7 @@ var stockRouter = router({
       const fromAfter = bal[input.fromLocationId] - input.quantity;
       await setBalance(conn, input.productId, input.fromLocationId, fromAfter);
       await setBalance(conn, input.productId, input.toLocationId, bal[input.toLocationId] + input.quantity);
-      const id = await insertMovement(conn, {
+      const id2 = await insertMovement(conn, {
         productId: input.productId,
         type: "transferencia",
         quantity: input.quantity,
@@ -21961,18 +22398,18 @@ var stockRouter = router({
         performedBy: ctx.user.id,
         balanceAfter: fromAfter
       });
-      return { id };
+      return { id: id2 };
     });
   }),
-  // Contagem de inventário: define o saldo real. Só admin, motivo obrigatório; grava a diferença (com sinal).
-  adjust: adminProcedure.input(z37.object({ productId: z37.number(), locationId: z37.number(), newQuantity: z37.number().min(0), reason: z37.string().min(3, "Informe o motivo do ajuste") })).mutation(async ({ input, ctx }) => {
+  // Contagem de inventário: define o saldo real. Só o responsável pelo estoque (ou admin), motivo obrigatório; grava a diferença (com sinal).
+  adjust: moduleProcedure("estoque-responsavel").input(z37.object({ productId: z37.number(), locationId: z37.number(), newQuantity: z37.number().min(0), reason: z37.string().min(3, "Informe o motivo do ajuste") })).mutation(async ({ input, ctx }) => {
     return withTx(async (conn) => {
       await requireProductAndLocation(conn, input.productId, [input.locationId]);
       const balance = await lockBalance(conn, input.productId, input.locationId);
       const delta = input.newQuantity - balance;
       if (Math.abs(delta) < 1e-9) throw new TRPCError28({ code: "BAD_REQUEST", message: "O saldo informado \xE9 igual ao atual." });
       await setBalance(conn, input.productId, input.locationId, input.newQuantity);
-      const id = await insertMovement(conn, {
+      const id2 = await insertMovement(conn, {
         productId: input.productId,
         type: "ajuste",
         quantity: delta,
@@ -21981,7 +22418,7 @@ var stockRouter = router({
         performedBy: ctx.user.id,
         balanceAfter: input.newQuantity
       });
-      return { id, delta };
+      return { id: id2, delta };
     });
   })
 });
@@ -22150,8 +22587,8 @@ var quotationsRouter = router({
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new TRPCError29({ code: "INTERNAL_SERVER_ERROR" });
-    const { id, ...data3 } = input;
-    await db.update(quotations).set(data3).where(eq36(quotations.id, id));
+    const { id: id2, ...data3 } = input;
+    await db.update(quotations).set(data3).where(eq36(quotations.id, id2));
     return { success: true };
   }),
   delete: protectedProcedure.input(z38.object({ id: z38.number() })).mutation(async ({ input }) => {
@@ -22198,7 +22635,7 @@ async function getPurchaseRequestNewResponsiblePhones(db) {
   }
   const recipients = parsed?.recipients || [];
   if (recipients.length === 0) return [];
-  const collaboratorIds = recipients.map((r) => r.collaboratorId).filter((id) => !!id);
+  const collaboratorIds = recipients.map((r) => r.collaboratorId).filter((id2) => !!id2);
   let collaboratorPhones = {};
   if (collaboratorIds.length > 0) {
     const [collabRows] = await db.execute(sql22`SELECT id, phone FROM collaborators WHERE id IN (${sql22.join(collaboratorIds, sql22`, `)})`);
@@ -23312,12 +23749,12 @@ var quotationRequestsRouter = router({
       notes: input.notes,
       createdBy: ctx.user.id
     });
-    const id = result.insertId;
+    const id2 = result.insertId;
     if (input.purchaseRequestId) {
-      await db.execute(sql25`UPDATE purchase_requests SET quotation_request_id = ${id}, updated_at = NOW() WHERE id = ${input.purchaseRequestId}`).catch(() => {
+      await db.execute(sql25`UPDATE purchase_requests SET quotation_request_id = ${id2}, updated_at = NOW() WHERE id = ${input.purchaseRequestId}`).catch(() => {
       });
     }
-    return { id, token };
+    return { id: id2, token };
   }),
   // Cancelar solicitação (protegido)
   cancel: moduleProcedure("orcamentos").input(z41.object({ id: z41.number() })).mutation(async ({ input }) => {
@@ -23931,8 +24368,8 @@ async function checkedArea2(db, clientId, areaId, confirmed = false) {
   if (confirmed && areaId !== null) requireConfirmedArea(area);
   return area;
 }
-async function scopedAdvance(db, id, clientId, areaId) {
-  const c = [eq40(clientAdvances.id, id), areaScopeCondition(advanceAreaId2, areaId)];
+async function scopedAdvance(db, id2, clientId, areaId) {
+  const c = [eq40(clientAdvances.id, id2), areaScopeCondition(advanceAreaId2, areaId)];
   if (clientId !== void 0) c.push(eq40(clientAdvances.clientId, clientId));
   const [row] = await db.select().from(clientAdvances).where(and23(...c)).limit(1);
   return row;
@@ -24034,7 +24471,7 @@ var clientAdvancesRouter = router({
     const scoped = await db.select({ id: clientAdvances.id }).from(clientAdvances).where(and23(eq40(clientAdvances.clientId, input.clientId), areaScopeCondition(advanceAreaId2, inputArea2(input))));
     const ids = scoped.map((row) => row.id);
     if (!ids.length) return [];
-    return db.select().from(clientAdvanceDeductions).where(and23(eq40(clientAdvanceDeductions.clientId, input.clientId), sql26`${clientAdvanceDeductions.advanceId} IN (${sql26.join(ids.map((id) => sql26`${id}`), sql26`, `)})`)).orderBy(desc30(clientAdvanceDeductions.date));
+    return db.select().from(clientAdvanceDeductions).where(and23(eq40(clientAdvanceDeductions.clientId, input.clientId), sql26`${clientAdvanceDeductions.advanceId} IN (${sql26.join(ids.map((id2) => sql26`${id2}`), sql26`, `)})`)).orderBy(desc30(clientAdvanceDeductions.date));
   }),
   // Listar TODAS as deduções (para o controle de cargas sem filtro de cliente)
   listAllDeductions: protectedProcedure.input(z42.object({ areaId: z42.number().nullable().optional() }).optional()).query(async ({ input }) => {
@@ -24044,7 +24481,7 @@ var clientAdvancesRouter = router({
     const advances = await db.select({ id: clientAdvances.id }).from(clientAdvances).where(areaScopeCondition(advanceAreaId2, inputArea2(input)));
     const ids = advances.map((row) => row.id);
     if (!ids.length) return [];
-    return db.select().from(clientAdvanceDeductions).where(sql26`${clientAdvanceDeductions.advanceId} IN (${sql26.join(ids.map((id) => sql26`${id}`), sql26`, `)})`).orderBy(desc30(clientAdvanceDeductions.date));
+    return db.select().from(clientAdvanceDeductions).where(sql26`${clientAdvanceDeductions.advanceId} IN (${sql26.join(ids.map((id2) => sql26`${id2}`), sql26`, `)})`).orderBy(desc30(clientAdvanceDeductions.date));
   }),
   // Aplicar abatimento manual em um adiantamento (para fechamento semanal)
   applyDeduction: protectedProcedure.input(z42.object({
@@ -24152,7 +24589,7 @@ var clientAdvancesRouter = router({
     if (balanceRemaining <= 0) throw new TRPCError33({ code: "BAD_REQUEST", message: "Saldo do adiantamento j\xE1 esgotado" });
     const results = [];
     const ids = input.loads.map((load) => load.id);
-    const authoritativeLoads = ids.length ? await db.select().from(cargoLoads).where(and23(eq40(cargoLoads.clientId, advance.clientId), areaScopeCondition(cargoAreaId2, advanceArea), sql26`${cargoLoads.id} IN (${sql26.join(ids.map((id) => sql26`${id}`), sql26`, `)})`)) : [];
+    const authoritativeLoads = ids.length ? await db.select().from(cargoLoads).where(and23(eq40(cargoLoads.clientId, advance.clientId), areaScopeCondition(cargoAreaId2, advanceArea), sql26`${cargoLoads.id} IN (${sql26.join(ids.map((id2) => sql26`${id2}`), sql26`, `)})`)) : [];
     if (new Set(ids).size !== ids.length || authoritativeLoads.length !== ids.length) throw new TRPCError33({ code: "BAD_REQUEST", message: "Uma das cargas n\xE3o pertence ao cliente e \xE0 \xE1rea selecionados." });
     if (authoritativeLoads.some((load) => load.status !== "entregue" || load.paymentStatus === "pago")) throw new TRPCError33({ code: "BAD_REQUEST", message: "Selecione somente cargas entregues ainda n\xE3o pagas." });
     const sortedLoads = authoritativeLoads.sort((a, b) => new Date(String(a.date)).getTime() - new Date(String(b.date)).getTime());
@@ -24318,8 +24755,8 @@ var clientAdvancesRouter = router({
         toDelete.push(d2.id);
       }
     }
-    for (const id of toDelete) {
-      await db.delete(clientAdvanceDeductions).where(eq40(clientAdvanceDeductions.id, id));
+    for (const id2 of toDelete) {
+      await db.delete(clientAdvanceDeductions).where(eq40(clientAdvanceDeductions.id, id2));
     }
     const remaining = await db.select().from(clientAdvanceDeductions).where(eq40(clientAdvanceDeductions.advanceId, input.advanceId));
     const totalDeducted = remaining.reduce((sum, d2) => sum + parseFloat(d2.amount || "0"), 0);
@@ -24535,7 +24972,7 @@ var thirdPartyRouter = router({
       notes: input.notes,
       createdBy: ctx.user.id
     });
-    const id = result.insertId;
+    const id2 = result.insertId;
     try {
       const eq210 = await db.select({ name: equipment.name }).from(equipment).where(eq41(equipment.id, input.equipmentId));
       const equipName = eq210[0]?.name ?? `Equipamento #${input.equipmentId}`;
@@ -24552,7 +24989,7 @@ var thirdPartyRouter = router({
       });
     } catch (_) {
     }
-    return { id };
+    return { id: id2 };
   }),
   updateFuel: protectedProcedure.input(z43.object({
     id: z43.number(),
@@ -24822,7 +25259,7 @@ var geofencesRouter = router({
     })
   ).mutation(async ({ input }) => {
     const db = await requireDb();
-    const { id, ...fields } = input;
+    const { id: id2, ...fields } = input;
     const updateData = {};
     if (fields.name !== void 0) updateData.name = fields.name;
     if (fields.lat !== void 0) updateData.lat = fields.lat;
@@ -24832,7 +25269,7 @@ var geofencesRouter = router({
     if (fields.traccarGeofenceId !== void 0) updateData.traccarGeofenceId = fields.traccarGeofenceId;
     if (fields.defaultOriginName !== void 0) updateData.defaultOriginName = fields.defaultOriginName;
     if (fields.notes !== void 0) updateData.notes = fields.notes;
-    await db.update(geofences).set(updateData).where(eq42(geofences.id, id));
+    await db.update(geofences).set(updateData).where(eq42(geofences.id, id2));
     return { success: true };
   }),
   // Ativar/desativar porteira
@@ -24963,7 +25400,7 @@ var freightTripsRouter = router({
     })
   ).mutation(async ({ input }) => {
     const db = await requireDb2();
-    const { id, ...fields } = input;
+    const { id: id2, ...fields } = input;
     const updateData = {};
     if (fields.destinationName !== void 0) updateData.destinationName = fields.destinationName;
     if (fields.routeNotes !== void 0) updateData.routeNotes = fields.routeNotes;
@@ -24972,14 +25409,14 @@ var freightTripsRouter = router({
     if (fields.fuelCost !== void 0) updateData.fuelCost = fields.fuelCost;
     if (fields.distanceKm !== void 0) updateData.distanceKm = fields.distanceKm;
     if (fields.status !== void 0) updateData.status = fields.status;
-    const [current] = await db.select().from(freightTrips).where(eq43(freightTrips.id, id));
+    const [current] = await db.select().from(freightTrips).where(eq43(freightTrips.id, id2));
     if (current) {
       const toll = parseFloat(updateData.tollCost ?? current.tollCost ?? "0") || 0;
       const maint = parseFloat(updateData.maintenanceCost ?? current.maintenanceCost ?? "0") || 0;
       const fuel = parseFloat(updateData.fuelCost ?? current.fuelCost ?? "0") || 0;
       updateData.totalCost = (toll + maint + fuel).toFixed(2);
     }
-    await db.update(freightTrips).set(updateData).where(eq43(freightTrips.id, id));
+    await db.update(freightTrips).set(updateData).where(eq43(freightTrips.id, id2));
     return { success: true };
   }),
   // Cancelar frete
@@ -25040,9 +25477,9 @@ var LOCATION_NAMES = {
   2: "Fazenda GW",
   3: "SIMFLOR"
 };
-function getLocationName(id) {
-  if (!id) return "Sem Local";
-  return LOCATION_NAMES[id] || `Local #${id}`;
+function getLocationName(id2) {
+  if (!id2) return "Sem Local";
+  return LOCATION_NAMES[id2] || `Local #${id2}`;
 }
 var financialConsolidatedRouter = router({
   // ─── RESUMO GERAL (cards de totais por categoria) ─────────────────────────
@@ -25910,9 +26347,9 @@ function parseDataFlex(raw) {
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   return null;
 }
-function parseOfx(texto) {
+function parseOfx(texto2) {
   const avisos = [];
-  const blocos = texto.split(/<STMTTRN>/i).slice(1);
+  const blocos = texto2.split(/<STMTTRN>/i).slice(1);
   const base = [];
   const tag2 = (bloco, nome) => {
     const m = bloco.match(new RegExp(`<${nome}>([^<\\r\\n]*)`, "i"));
@@ -25951,17 +26388,17 @@ function dividirLinhaCsv(linha, sep) {
   out.push(atual);
   return out.map((c) => c.trim());
 }
-function parseCsv(texto) {
+function parseCsv(texto2) {
   const avisos = [];
-  const linhas = texto.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim() !== "");
+  const linhas = texto2.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim() !== "");
   if (linhas.length < 2) return { transacoes: [], formato: "csv", avisos: ["Arquivo CSV sem linhas de dados."] };
   const cont = (c) => (linhas[0].match(new RegExp(`\\${c}`, "g")) ?? []).length;
   const sep = [";", "	", ","].sort((a, b) => cont(b) - cont(a))[0];
-  const norm2 = (s) => semAcento(s).toLowerCase().trim();
+  const norm3 = (s) => semAcento(s).toLowerCase().trim();
   let idxCab = -1;
   let cab = [];
   for (let i = 0; i < Math.min(linhas.length, 15); i++) {
-    const cols = dividirLinhaCsv(linhas[i], sep).map(norm2);
+    const cols = dividirLinhaCsv(linhas[i], sep).map(norm3);
     if (cols.some((c) => c.startsWith("data")) && cols.some((c) => /valor|debito|credito|saida|entrada/.test(c))) {
       idxCab = i;
       cab = cols;
@@ -26000,9 +26437,9 @@ function parseCsv(texto) {
   if (base.length === 0) avisos.push("Nenhuma transa\xE7\xE3o v\xE1lida encontrada no CSV.");
   return { transacoes: comHash(base), formato: "csv", avisos };
 }
-function parseExtrato(texto, nomeArquivo2) {
-  const ehOfx = /<OFX>|<STMTTRN>/i.test(texto) || /\.ofx$/i.test(nomeArquivo2 ?? "");
-  return ehOfx ? parseOfx(texto) : parseCsv(texto);
+function parseExtrato(texto2, nomeArquivo2) {
+  const ehOfx = /<OFX>|<STMTTRN>/i.test(texto2) || /\.ofx$/i.test(nomeArquivo2 ?? "");
+  return ehOfx ? parseOfx(texto2) : parseCsv(texto2);
 }
 
 // server/routers/financialReal.ts
@@ -26116,8 +26553,8 @@ function rowParaRegra(r) {
   };
 }
 var IMPORT_OFFSET = 1e9;
-var ehImportado = (id) => id >= IMPORT_OFFSET;
-var idReal = (id) => ehImportado(id) ? id - IMPORT_OFFSET : id;
+var ehImportado = (id2) => id2 >= IMPORT_OFFSET;
+var idReal = (id2) => ehImportado(id2) ? id2 - IMPORT_OFFSET : id2;
 var contaInput = z48.union([z48.literal("todas"), z48.literal("sicoob"), z48.number()]).default("todas");
 async function carregarLinhasClassificadas(db, dataInicio, dataFim, conta = "todas") {
   await ensureTables(db);
@@ -26401,13 +26838,13 @@ var financialRealRouter = router({
     const db = await getDbOrThrow();
     await ensureTables(db);
     const limpa2 = (s) => s && s.trim() ? s.trim() : null;
-    for (const id of input.ids) {
+    for (const id2 of input.ids) {
       await db.$client.execute(
         `INSERT INTO extrato_classificacao (fonte, lancamento_id, grupo, centro_custo, natureza, tipo_resultado, atualizado_por)
            VALUES (?, ?, ?, ?, ?, ?, ?)
            ON DUPLICATE KEY UPDATE grupo = VALUES(grupo), centro_custo = VALUES(centro_custo),
              natureza = VALUES(natureza), tipo_resultado = VALUES(tipo_resultado), atualizado_por = VALUES(atualizado_por)`,
-        [ehImportado(id) ? "import" : "sicoob", idReal(id), limpa2(input.grupo), limpa2(input.centroCusto), limpa2(input.natureza), input.tipoResultado, ctx.user.id ?? null]
+        [ehImportado(id2) ? "import" : "sicoob", idReal(id2), limpa2(input.grupo), limpa2(input.centroCusto), limpa2(input.natureza), input.tipoResultado, ctx.user.id ?? null]
       );
     }
     return { atualizados: input.ids.length };
@@ -26415,10 +26852,10 @@ var financialRealRouter = router({
   removerClassificacaoManual: moduleProcedure(SLUG).input(z48.object({ ids: z48.array(z48.number()).min(1).max(500) })).mutation(async ({ input }) => {
     const db = await getDbOrThrow();
     await ensureTables(db);
-    for (const id of input.ids) {
+    for (const id2 of input.ids) {
       await db.$client.execute(
         `DELETE FROM extrato_classificacao WHERE fonte = ? AND lancamento_id = ?`,
-        [ehImportado(id) ? "import" : "sicoob", idReal(id)]
+        [ehImportado(id2) ? "import" : "sicoob", idReal(id2)]
       );
     }
     return { removidos: input.ids.length };
@@ -27005,9 +27442,9 @@ function validarCusto(e, opts = {}) {
   if (exigeCartao(e.formaPagamento) && !e.cartaoId) erros.push("Escolha o cart\xE3o");
   return erros;
 }
-var norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+var norm2 = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 function hashImportacao(e) {
-  return createHash2("sha1").update(`${e.data}|${e.valor.toFixed(2)}|${norm(e.descricao)}|${e.plantaId ?? 0}`).digest("hex");
+  return createHash2("sha1").update(`${e.data}|${e.valor.toFixed(2)}|${norm2(e.descricao)}|${e.plantaId ?? 0}`).digest("hex");
 }
 
 // server/utils/custosImport.ts
@@ -27045,8 +27482,8 @@ Object.assign(FORMA_POR_CHAVE, {
   "ted": "transferencia",
   "doc": "transferencia"
 });
-function acharPlanta(l, texto) {
-  const k = chave(texto);
+function acharPlanta(l, texto2) {
+  const k = chave(texto2);
   const exata = l.plantas.filter((p) => chave(p.nome) === k);
   if (exata.length === 1) return exata[0];
   const parcial = l.plantas.filter((p) => chave(p.nome).includes(k) || k.includes(chave(p.nome)));
@@ -27267,10 +27704,10 @@ function ensureTables2(db) {
           KEY custo_lanc_planta (planta_id)
         )
       `);
-      const [colunas] = await db.$client.execute(
+      const [colunas2] = await db.$client.execute(
         `SELECT column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'custo_lancamentos'`
       );
-      const tem = new Set(colunas.map((r) => String(r.c ?? r.COLUMN_NAME).toLowerCase()));
+      const tem = new Set(colunas2.map((r) => String(r.c ?? r.COLUMN_NAME).toLowerCase()));
       const faltantes = [
         ["conferencia_status", "VARCHAR(12) NOT NULL DEFAULT 'pendente'"],
         ["conferido_por", "INT NULL"],
@@ -27427,8 +27864,8 @@ function validarParcelas(input) {
     throw new TRPCError38({ code: "BAD_REQUEST", message: "S\xF3 d\xE1 para parcelar no cart\xE3o de cr\xE9dito, boleto ou cheque" });
   }
 }
-async function parcelarExistente(db, id, nParc, descBase, total) {
-  const [rs] = await db.$client.execute(`SELECT * FROM custo_lancamentos WHERE id = ?`, [id]);
+async function parcelarExistente(db, id2, nParc, descBase, total) {
+  const [rs] = await db.$client.execute(`SELECT * FROM custo_lancamentos WHERE id = ?`, [id2]);
   const r = rs[0];
   if (!r) return;
   if (r.serie_id) throw new TRPCError38({ code: "BAD_REQUEST", message: "Este gasto j\xE1 faz parte de uma s\xE9rie ou de um parcelamento" });
@@ -27437,7 +27874,7 @@ async function parcelarExistente(db, id, nParc, descBase, total) {
   const d2 = (v) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
   const venc0 = d2(r.data_vencimento);
   const nome = (k) => `${descBase}`.slice(0, 240) + ` (${k + 1}/${nParc})`;
-  await db.$client.execute(`UPDATE custo_lancamentos SET descricao = ?, valor = ?, serie_id = ?, parcelas_total = ? WHERE id = ?`, [nome(0), valores[0], serieId, nParc, id]);
+  await db.$client.execute(`UPDATE custo_lancamentos SET descricao = ?, valor = ?, serie_id = ?, parcelas_total = ? WHERE id = ?`, [nome(0), valores[0], serieId, nParc, id2]);
   for (let k = 1; k < nParc; k++) {
     const venc = somarMeses(venc0, k);
     await db.$client.execute(
@@ -28013,21 +28450,21 @@ var custosRouter = router({
           sets.push(["gasto_por_colaborador_id", null], ["gasto_por_nome", null]);
           break;
         }
-        const id = Number(s);
-        const [c] = await db.$client.execute(`SELECT id, name FROM collaborators WHERE id = ? AND (active = 1 OR active IS NULL)`, [id]);
+        const id2 = Number(s);
+        const [c] = await db.$client.execute(`SELECT id, name FROM collaborators WHERE id = ? AND (active = 1 OR active IS NULL)`, [id2]);
         const colab = c[0];
         if (!colab) throw erro("Escolha um colaborador cadastrado");
-        sets.push(["gasto_por_colaborador_id", id], ["gasto_por_nome", String(colab.name ?? "").trim().slice(0, 120)]);
+        sets.push(["gasto_por_colaborador_id", id2], ["gasto_por_nome", String(colab.name ?? "").trim().slice(0, 120)]);
         break;
       }
       case "formaPagamento": {
         if (s.startsWith("cartao:")) {
-          const id = Number(s.slice(7));
-          const [k] = await db.$client.execute(`SELECT id, tipo FROM custo_cartoes WHERE id = ? AND ativo = 1`, [id]);
+          const id2 = Number(s.slice(7));
+          const [k] = await db.$client.execute(`SELECT id, tipo FROM custo_cartoes WHERE id = ? AND ativo = 1`, [id2]);
           const card = k[0];
           if (!card) throw erro("Cart\xE3o inv\xE1lido");
           const forma = card.tipo === "debito" ? "cartao_debito" : card.tipo === "conta" ? "debito_conta" : "cartao_credito";
-          sets.push(["forma_pagamento", forma], ["cartao_id", id]);
+          sets.push(["forma_pagamento", forma], ["cartao_id", id2]);
           break;
         }
         if (s && !FORMAS_PAGAMENTO.includes(s)) throw erro("Forma de pagamento inv\xE1lida");
@@ -28036,12 +28473,12 @@ var custosRouter = router({
         break;
       }
       case "categoriaId": {
-        const id = Number(s);
-        const [c] = await db.$client.execute(`SELECT id, origem_automatica, ativa FROM custo_categorias WHERE id = ?`, [id]);
+        const id2 = Number(s);
+        const [c] = await db.$client.execute(`SELECT id, origem_automatica, ativa FROM custo_categorias WHERE id = ?`, [id2]);
         const cat = c[0];
         if (!cat || !cat.ativa) throw erro("Categoria inv\xE1lida");
         if (cat.origem_automatica) throw erro("Combust\xEDvel \xE9 lan\xE7ado no Controle de Abastecimento");
-        sets.push(["categoria_id", id]);
+        sets.push(["categoria_id", id2]);
         break;
       }
       case "plantaId": {
@@ -28049,11 +28486,11 @@ var custosRouter = router({
           sets.push(["planta_id", null]);
           break;
         }
-        const id = Number(s);
-        exigirPlanta(permitidas, id);
-        const [l] = await db.$client.execute(`SELECT id FROM gps_locations WHERE id = ?`, [id]);
+        const id2 = Number(s);
+        exigirPlanta(permitidas, id2);
+        const [l] = await db.$client.execute(`SELECT id FROM gps_locations WHERE id = ?`, [id2]);
         if (!l[0]) throw erro("Local inv\xE1lido");
-        sets.push(["planta_id", id]);
+        sets.push(["planta_id", id2]);
         break;
       }
     }
@@ -28093,7 +28530,7 @@ var custosRouter = router({
     const db = await getDbOrThrow2();
     await ensureTables2(db);
     await db.$client.execute(`DELETE FROM custo_conferentes`);
-    for (const id of input.userIds) await db.$client.execute(`INSERT IGNORE INTO custo_conferentes (user_id) VALUES (?)`, [id]);
+    for (const id2 of input.userIds) await db.$client.execute(`INSERT IGNORE INTO custo_conferentes (user_id) VALUES (?)`, [id2]);
     return { ok: true };
   }),
   // ── Módulo "Meus Gastos": o colaborador lança os PRÓPRIOS gastos. Eles entram em Contas a Pagar como "aguardando conferência". ──
@@ -28570,6 +29007,7 @@ init_permissions();
 init_notifications();
 import { z as z50 } from "zod";
 import { TRPCError as TRPCError39 } from "@trpc/server";
+init_whatsapp();
 var USO = "tarefas";
 var GESTAO = "tarefas-gestao";
 var STATUS = ["a_fazer", "andamento", "concluida"];
@@ -28767,16 +29205,39 @@ async function avisarAutorizador(db, ctx, tarefaId, titulo, para, autorizadorId)
       const [a] = await db.$client.execute(`SELECT id FROM users WHERE role = 'admin'`);
       ids = a.map((x) => Number(x.id));
     }
-    ids = ids.filter((id) => id !== Number(ctx.user.id));
+    ids = ids.filter((id2) => id2 !== Number(ctx.user.id));
     if (ids.length) await notifyUsers({ recipientUserIds: ids, type: "geral", title: "Tarefa aguardando sua autoriza\xE7\xE3o", message: `${ctx.user.name ?? "Um colaborador"} quer criar a tarefa "${titulo}" para ${para}`, relatedId: tarefaId, relatedType: "tarefa" });
   } catch (e) {
     console.warn("[tarefas] aviso de autoriza\xE7\xE3o:", e?.message);
   }
 }
-async function registrar(db, tarefaId, tipo, texto, fotoUrl, ctx) {
+async function avisarResponsavelWhatsApp(db, t2) {
+  try {
+    if (!process.env.WHATSAPP_TEMPLATE_NOVA_TAREFA) return;
+    const [c] = await db.$client.execute(`SELECT user_id, phone FROM collaborators WHERE id = ?`, [t2.responsavelColaboradorId]);
+    const colab = c[0];
+    if (!colab?.phone) {
+      console.log("[tarefas] respons\xE1vel sem telefone \u2014 WhatsApp pulado");
+      return;
+    }
+    if (t2.criadoPorId && colab.user_id && Number(colab.user_id) === Number(t2.criadoPorId)) return;
+    const limpa2 = (v, max) => v.replace(/\s+/g, " ").trim().slice(0, max) || "-";
+    const prazo = d(t2.prazo);
+    const prazoBR = prazo ? prazo.split("-").reverse().join("/") : "Sem prazo";
+    const prio = { baixa: "Baixa", media: "M\xE9dia", alta: "Alta" }[t2.prioridade] ?? t2.prioridade;
+    await sendWhatsAppTemplate({
+      toPhone: colab.phone,
+      templateName: process.env.WHATSAPP_TEMPLATE_NOVA_TAREFA,
+      bodyParams: [limpa2(t2.titulo, 200), limpa2(t2.descricao ?? "", 600), prazoBR, prio, limpa2(t2.criadoPorNome ?? "", 80)]
+    });
+  } catch (e) {
+    console.warn("[tarefas] WhatsApp ao respons\xE1vel:", e?.message);
+  }
+}
+async function registrar(db, tarefaId, tipo, texto2, fotoUrl, ctx) {
   await db.$client.execute(
     `INSERT INTO tarefa_historico (tarefa_id, tipo, texto, foto_url, user_id, user_nome) VALUES (?, ?, ?, ?, ?, ?)`,
-    [tarefaId, tipo, texto, fotoUrl, ctx.user.id ?? null, ctx.user.name ?? null]
+    [tarefaId, tipo, texto2, fotoUrl, ctx.user.id ?? null, ctx.user.name ?? null]
   );
 }
 async function recuperarPendenciasAntigas(db) {
@@ -28797,17 +29258,17 @@ async function recuperarPendenciasAntigas(db) {
     };
     for (const e of ev) {
       const tid = Number(e.tarefa_id);
-      const texto = String(e.texto ?? "");
+      const texto2 = String(e.texto ?? "");
       ultimo.set(tid, e);
       if (e.tipo === "pendencia") {
-        if (texto.startsWith("Pend\xEAncia removida")) {
+        if (texto2.startsWith("Pend\xEAncia removida")) {
           await fechar(tid, e, "removida");
           continue;
         }
-        const label = Object.keys(porLabel).find((l) => texto.startsWith(l));
+        const label = Object.keys(porLabel).find((l) => texto2.startsWith(l));
         if (!label) continue;
         await fechar(tid, e, "trocada");
-        let resto = texto.slice(label.length).replace(/^:\s*/, "");
+        let resto = texto2.slice(label.length).replace(/^:\s*/, "");
         let desc34 = null;
         let resp = null;
         const mD = resto.match(/ · Descrição: ([\s\S]*)$/);
@@ -28827,9 +29288,9 @@ async function recuperarPendenciasAntigas(db) {
         );
         atual.set(tid, { id: Number(r.insertId) });
       } else if (e.tipo === "status") {
-        if (/Aprovada e concluída/.test(texto)) await fechar(tid, e, "aprovada");
-        else if (/Devolvida para ajustes/.test(texto)) await fechar(tid, e, "devolvida");
-        else if (/→ Concluída/.test(texto)) await fechar(tid, e, "concluida");
+        if (/Aprovada e concluída/.test(texto2)) await fechar(tid, e, "aprovada");
+        else if (/Devolvida para ajustes/.test(texto2)) await fechar(tid, e, "devolvida");
+        else if (/→ Concluída/.test(texto2)) await fechar(tid, e, "concluida");
       }
     }
     for (const [tid, a] of Array.from(atual.entries())) {
@@ -28876,7 +29337,7 @@ async function avisarTarefa(db, ctx, t2, titulo, mensagem) {
       const [cs] = await db.$client.execute(`SELECT user_id FROM collaborators WHERE id IN (${pr.map(() => "?").join(",")})`, pr);
       for (const c of cs) if (c.user_id) pendUsers.add(Number(c.user_id));
     }
-    for (const id of Array.from(ids)) (id === respUser || pendUsers.has(id) ? comuns : gestores).push(id);
+    for (const id2 of Array.from(ids)) (id2 === respUser || pendUsers.has(id2) ? comuns : gestores).push(id2);
     if (comuns.length) await notifyUsers({ recipientUserIds: comuns, type: "geral", title: titulo, message: mensagem, relatedId: Number(t2.id), relatedType: "tarefa" });
     if (gestores.length) await notifyUsers({ recipientUserIds: gestores, type: "geral", title: titulo, message: mensagem, relatedId: Number(t2.id), relatedType: "tarefa_equipe" });
   } catch (e) {
@@ -28887,7 +29348,7 @@ async function podeAcessar(db, ctx, t2) {
   const gestor = await ehGestor(ctx);
   const meus = await meusColaboradorIds(db, ctx.user.id);
   const idsPend = String(t2.pendencia_resp_ids ?? "");
-  const pendResp = !!t2.pendencia && meus.some((id) => idsPend.includes(`,${id},`));
+  const pendResp = !!t2.pendencia && meus.some((id2) => idsPend.includes(`,${id2},`));
   const autorizador = t2.autorizacao === "pendente" && (ctx.user.role === "admin" || Number(t2.autorizador_user_id) === Number(ctx.user.id));
   return { gestor, pendResp, autorizador, responsavel: meus.includes(Number(t2.responsavel_colaborador_id)) || Number(t2.responsavel_user_id) === Number(ctx.user.id), criador: Number(t2.criado_por) === Number(ctx.user.id) };
 }
@@ -29029,7 +29490,7 @@ var tarefasRouter = router({
          WHERE ((${filtroResp} AND t.autorizacao IS NULL) OR (t.autorizacao IS NOT NULL AND t.criado_por = ?))
            AND (t.status <> 'concluida' OR t.concluida_em >= ?)
          ORDER BY t.prazo IS NULL, t.prazo, t.id DESC LIMIT 500`,
-      meus.length ? [...meus, ctx.user.id, ...meus.map((id) => `%,${id},%`), ctx.user.id, desde] : [ctx.user.id, ctx.user.id, desde]
+      meus.length ? [...meus, ctx.user.id, ...meus.map((id2) => `%,${id2},%`), ctx.user.id, desde] : [ctx.user.id, ctx.user.id, desde]
     );
     const itens = rows2.map(mapTarefa);
     return { itens, semVinculo: !meus.length && itens.length === 0 };
@@ -29135,10 +29596,11 @@ var tarefasRouter = router({
         aut ? aut.autorizadorNome ?? "Administrador" : null
       ]
     );
-    const id = Number(res.insertId);
-    await registrar(db, id, "criada", `Tarefa criada para ${nomeResp}${aut ? ` \xB7 aguardando autoriza\xE7\xE3o de ${aut.autorizadorNome ?? "um administrador"}` : ""}`, null, ctx);
-    if (aut) await avisarAutorizador(db, ctx, id, input.titulo, nomeResp, aut.autorizadorId);
-    return { id, aguardandoAutorizacao: !!aut, autorizadorNome: aut ? aut.autorizadorNome ?? "um administrador" : null };
+    const id2 = Number(res.insertId);
+    await registrar(db, id2, "criada", `Tarefa criada para ${nomeResp}${aut ? ` \xB7 aguardando autoriza\xE7\xE3o de ${aut.autorizadorNome ?? "um administrador"}` : ""}`, null, ctx);
+    if (aut) await avisarAutorizador(db, ctx, id2, input.titulo, nomeResp, aut.autorizadorId);
+    else await avisarResponsavelWhatsApp(db, { titulo: input.titulo, descricao: input.descricao, prazo: input.prazo, prioridade: input.prioridade, responsavelColaboradorId: resp, criadoPorId: ctx.user.id ?? null, criadoPorNome: ctx.user.name ?? null });
+    return { id: id2, aguardandoAutorizacao: !!aut, autorizadorNome: aut ? aut.autorizadorNome ?? "um administrador" : null };
   }),
   detalhe: moduleProcedure(USO, GESTAO).input(z50.object({ id: z50.number().int().positive() })).query(async ({ input, ctx }) => {
     const db = await getDbOrThrow3();
@@ -29208,6 +29670,9 @@ var tarefasRouter = router({
         await registrar(db, input.id, "editada", `Aguardando autoriza\xE7\xE3o de ${aut.autorizadorNome ?? "um administrador"}`, null, ctx);
         await avisarAutorizador(db, ctx, input.id, input.titulo, nome ?? "-", aut.autorizadorId);
       }
+    }
+    if (!aut && resp !== Number(t2.responsavel_colaborador_id)) {
+      await avisarResponsavelWhatsApp(db, { titulo: input.titulo, descricao: input.descricao, prazo: input.prazo, prioridade: input.prioridade, responsavelColaboradorId: resp, criadoPorId: ctx.user.id ?? null, criadoPorNome: ctx.user.name ?? null });
     }
     return { ok: true, aguardandoAutorizacao: !!aut, autorizadorNome: aut ? aut.autorizadorNome ?? "um administrador" : null };
   }),
@@ -29368,6 +29833,9 @@ var tarefasRouter = router({
     } catch (e) {
       console.warn("[tarefas] aviso de autoriza\xE7\xE3o:", e?.message);
     }
+    if (input.aprovar) {
+      await avisarResponsavelWhatsApp(db, { titulo: String(t2.titulo), descricao: t2.descricao, prazo: t2.prazo, prioridade: String(t2.prioridade), responsavelColaboradorId: Number(t2.responsavel_colaborador_id), criadoPorId: t2.criado_por ? Number(t2.criado_por) : null, criadoPorNome: t2.criado_por_nome });
+    }
     return { ok: true };
   }),
   comentar: moduleProcedure(USO, GESTAO).input(z50.object({
@@ -29439,14 +29907,334 @@ var tarefasRouter = router({
   })
 });
 
+// server/routers/matos.ts
+init_trpc();
+init_permissions();
+import { z as z51 } from "zod";
+import { TRPCError as TRPCError40 } from "@trpc/server";
+
+// server/utils/matos.ts
+var ETAPAS = ["possivel", "avaliacao", "negociacao", "contrato", "execucao", "concluido", "descartado"];
+var ETAPA_LABEL = {
+  possivel: "Poss\xEDvel",
+  avaliacao: "Avalia\xE7\xE3o",
+  negociacao: "Negocia\xE7\xE3o",
+  contrato: "Contrato",
+  execucao: "Em execu\xE7\xE3o",
+  concluido: "Conclu\xEDdo",
+  descartado: "Descartado"
+};
+function pendenciasDaEtapa(destino, atual, d2) {
+  if (destino === "descartado") return [];
+  const alvo = ETAPAS.indexOf(destino);
+  if (atual !== "descartado" && alvo <= ETAPAS.indexOf(atual)) return [];
+  const faltas = [];
+  if (alvo >= ETAPAS.indexOf("negociacao") && !d2.volumeEstimado) faltas.push("volume estimado");
+  if (alvo >= ETAPAS.indexOf("contrato")) {
+    if (!d2.valorFechado) faltas.push("valor fechado");
+    if (!d2.formaPagamento) faltas.push("forma de pagamento");
+  }
+  if (alvo >= ETAPAS.indexOf("execucao") && !d2.temContrato) faltas.push("contrato assinado anexado");
+  return faltas;
+}
+function numeroBR(v) {
+  if (v === null || v === void 0) return null;
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? v : NaN;
+  const s = String(v).replace(/[R$\s]/g, "");
+  if (!s) return null;
+  const n = s.includes(",") ? Number(s.replace(/\./g, "").replace(",", ".")) : /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, "")) : Number(s);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
+// server/routers/matos.ts
+var SLUG3 = "compra-matos";
+var TIPOS_ANEXO = ["contrato", "matricula", "car", "autorizacao", "foto", "outro"];
+async function getDbOrThrow4() {
+  const { getDb: getDb2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+  const db = await getDb2();
+  if (!db) throw new TRPCError40({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
+  return db;
+}
+var ensurePromise5 = null;
+function ensureTables4(db) {
+  if (!ensurePromise5) {
+    ensurePromise5 = (async () => {
+      await db.$client.execute(`
+        CREATE TABLE IF NOT EXISTS mato_compras (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          nome VARCHAR(200) NOT NULL,
+          etapa VARCHAR(12) NOT NULL DEFAULT 'possivel',
+          etapa_desde DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          proprietario_nome VARCHAR(200) NULL,
+          proprietario_doc VARCHAR(30) NULL,
+          proprietario_contato VARCHAR(100) NULL,
+          municipio VARCHAR(150) NULL,
+          localizacao VARCHAR(500) NULL,
+          distancia_km DECIMAL(10,2) NULL,
+          area_ha DECIMAL(12,2) NULL,
+          especie VARCHAR(100) NULL,
+          idade_anos DECIMAL(5,1) NULL,
+          unidade VARCHAR(4) NOT NULL DEFAULT 'ton',
+          volume_estimado DECIMAL(14,2) NULL,
+          volume_retirado DECIMAL(14,2) NULL,
+          preco_pedido DECIMAL(15,2) NULL,
+          preco_proposto DECIMAL(15,2) NULL,
+          valor_fechado DECIMAL(15,2) NULL,
+          forma_pagamento VARCHAR(200) NULL,
+          responsavel_nome VARCHAR(150) NULL,
+          proximo_passo VARCHAR(300) NULL,
+          proximo_prazo DATE NULL,
+          observacoes TEXT NULL,
+          criado_por INT NULL,
+          criado_por_nome VARCHAR(120) NULL,
+          excluido_em DATETIME NULL,
+          excluido_por_nome VARCHAR(120) NULL,
+          excluido_motivo VARCHAR(300) NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+      `);
+      await db.$client.execute(`
+        CREATE TABLE IF NOT EXISTS mato_historico (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          mato_id INT NOT NULL,
+          texto TEXT NOT NULL,
+          user_id INT NULL,
+          user_nome VARCHAR(120) NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          KEY mato_hist (mato_id)
+        )
+      `);
+      await db.$client.execute(`
+        CREATE TABLE IF NOT EXISTS mato_anexos (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          mato_id INT NOT NULL,
+          tipo VARCHAR(12) NOT NULL,
+          nome VARCHAR(255) NOT NULL,
+          url TEXT NOT NULL,
+          user_nome VARCHAR(120) NULL,
+          removido_em DATETIME NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          KEY mato_anexo (mato_id)
+        )
+      `);
+    })().catch((e) => {
+      ensurePromise5 = null;
+      throw e;
+    });
+  }
+  return ensurePromise5;
+}
+async function db_() {
+  const db = await getDbOrThrow4();
+  await ensureTables4(db);
+  return db;
+}
+var dia = (v) => v ? v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10) : null;
+var quando = (v) => v ? v instanceof Date ? v.toISOString() : String(v) : null;
+var num4 = (v) => v === null || v === void 0 ? null : Number(v);
+function mapMato(r) {
+  return {
+    id: Number(r.id),
+    nome: String(r.nome),
+    etapa: String(r.etapa),
+    etapaDesde: quando(r.etapa_desde),
+    proprietarioNome: r.proprietario_nome,
+    proprietarioDoc: r.proprietario_doc,
+    proprietarioContato: r.proprietario_contato,
+    municipio: r.municipio,
+    localizacao: r.localizacao,
+    distanciaKm: num4(r.distancia_km),
+    areaHa: num4(r.area_ha),
+    especie: r.especie,
+    idadeAnos: num4(r.idade_anos),
+    unidade: String(r.unidade),
+    volumeEstimado: num4(r.volume_estimado),
+    volumeRetirado: num4(r.volume_retirado),
+    precoPedido: num4(r.preco_pedido),
+    precoProposto: num4(r.preco_proposto),
+    valorFechado: num4(r.valor_fechado),
+    formaPagamento: r.forma_pagamento,
+    responsavelNome: r.responsavel_nome,
+    proximoPasso: r.proximo_passo,
+    proximoPrazo: dia(r.proximo_prazo),
+    observacoes: r.observacoes
+  };
+}
+async function buscar(db, id2) {
+  const [rows2] = await db.$client.execute(`SELECT * FROM mato_compras WHERE id = ? AND excluido_em IS NULL`, [id2]);
+  const r = rows2[0];
+  if (!r) throw new TRPCError40({ code: "NOT_FOUND", message: "Mato n\xE3o encontrado" });
+  return mapMato(r);
+}
+async function registrar2(db, matoId, texto2, ctx) {
+  await db.$client.execute(
+    `INSERT INTO mato_historico (mato_id, texto, user_id, user_nome) VALUES (?, ?, ?, ?)`,
+    [matoId, texto2, ctx.user.id ?? null, ctx.user.name ?? null]
+  );
+}
+var texto = (max) => z51.string().max(max).nullable().optional();
+var valorIn = z51.union([z51.string().max(30), z51.number()]).nullable().optional();
+var id = z51.number().int().positive();
+var dados = z51.object({
+  nome: z51.string().trim().min(2, "D\xEA um nome ao mato").max(200),
+  proprietarioNome: texto(200),
+  proprietarioDoc: texto(30),
+  proprietarioContato: texto(100),
+  municipio: texto(150),
+  localizacao: texto(500),
+  especie: texto(100),
+  unidade: z51.enum(["ton", "m3"]).default("ton"),
+  distanciaKm: valorIn,
+  areaHa: valorIn,
+  idadeAnos: valorIn,
+  volumeEstimado: valorIn,
+  volumeRetirado: valorIn,
+  precoPedido: valorIn,
+  precoProposto: valorIn,
+  valorFechado: valorIn,
+  formaPagamento: texto(200),
+  responsavelNome: texto(150),
+  proximoPasso: texto(300),
+  proximoPrazo: z51.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  observacoes: texto(4e3)
+});
+var COLUNAS_TEXTO = [
+  ["nome", "nome"],
+  ["proprietarioNome", "proprietario_nome"],
+  ["proprietarioDoc", "proprietario_doc"],
+  ["proprietarioContato", "proprietario_contato"],
+  ["municipio", "municipio"],
+  ["localizacao", "localizacao"],
+  ["especie", "especie"],
+  ["unidade", "unidade"],
+  ["formaPagamento", "forma_pagamento"],
+  ["responsavelNome", "responsavel_nome"],
+  ["proximoPasso", "proximo_passo"],
+  ["proximoPrazo", "proximo_prazo"],
+  ["observacoes", "observacoes"]
+];
+var COLUNAS_NUMERO = [
+  ["distanciaKm", "distancia_km", "Dist\xE2ncia"],
+  ["areaHa", "area_ha", "\xC1rea"],
+  ["idadeAnos", "idade_anos", "Idade"],
+  ["volumeEstimado", "volume_estimado", "Volume estimado"],
+  ["volumeRetirado", "volume_retirado", "Volume retirado"],
+  ["precoPedido", "preco_pedido", "Pre\xE7o pedido"],
+  ["precoProposto", "preco_proposto", "Proposta"],
+  ["valorFechado", "valor_fechado", "Valor fechado"]
+];
+function colunas(input) {
+  const nomes = [];
+  const valores = [];
+  for (const [campo, col] of COLUNAS_TEXTO) {
+    const v = input[campo];
+    nomes.push(col);
+    valores.push(typeof v === "string" ? v.trim() || null : null);
+  }
+  for (const [campo, col, rotulo] of COLUNAS_NUMERO) {
+    const n = numeroBR(input[campo]);
+    if (n !== null && Number.isNaN(n)) throw new TRPCError40({ code: "BAD_REQUEST", message: `${rotulo}: n\xFAmero inv\xE1lido` });
+    nomes.push(col);
+    valores.push(n);
+  }
+  return { nomes, valores };
+}
+var matosRouter = router({
+  listar: moduleProcedure(SLUG3).query(async () => {
+    const db = await db_();
+    const [rows2] = await db.$client.execute(`SELECT * FROM mato_compras WHERE excluido_em IS NULL ORDER BY etapa_desde DESC, id DESC`);
+    return rows2.map(mapMato);
+  }),
+  detalhe: moduleProcedure(SLUG3).input(z51.object({ id })).query(async ({ input }) => {
+    const db = await db_();
+    const mato = await buscar(db, input.id);
+    const [an] = await db.$client.execute(`SELECT id, tipo, nome, url, user_nome, created_at FROM mato_anexos WHERE mato_id = ? AND removido_em IS NULL ORDER BY id`, [input.id]);
+    const [hi] = await db.$client.execute(`SELECT id, texto, user_nome, created_at FROM mato_historico WHERE mato_id = ? ORDER BY id DESC`, [input.id]);
+    return {
+      mato,
+      anexos: an.map((a) => ({ id: Number(a.id), tipo: String(a.tipo), nome: String(a.nome), url: String(a.url), por: a.user_nome })),
+      historico: hi.map((h) => ({ id: Number(h.id), texto: String(h.texto), por: h.user_nome, em: quando(h.created_at) }))
+    };
+  }),
+  criar: moduleProcedure(SLUG3).input(dados).mutation(async ({ input, ctx }) => {
+    const db = await db_();
+    const { nomes, valores } = colunas(input);
+    const [res] = await db.$client.execute(
+      `INSERT INTO mato_compras (${nomes.join(", ")}, criado_por, criado_por_nome) VALUES (${nomes.map(() => "?").join(", ")}, ?, ?)`,
+      [...valores, ctx.user.id ?? null, ctx.user.name ?? null]
+    );
+    const novo = Number(res.insertId);
+    await registrar2(db, novo, "Cadastrado como Poss\xEDvel", ctx);
+    return { id: novo };
+  }),
+  editar: moduleProcedure(SLUG3).input(dados.extend({ id })).mutation(async ({ input, ctx }) => {
+    const db = await db_();
+    const antes = await buscar(db, input.id);
+    const { nomes, valores } = colunas(input);
+    await db.$client.execute(`UPDATE mato_compras SET ${nomes.map((n) => `${n} = ?`).join(", ")} WHERE id = ?`, [...valores, input.id]);
+    const depois = await buscar(db, input.id);
+    const mudou = [["volumeEstimado", "Volume estimado"], ["volumeRetirado", "Volume retirado"], ["precoPedido", "Pre\xE7o pedido"], ["precoProposto", "Proposta"], ["valorFechado", "Valor fechado"]].filter(([k]) => antes[k] !== depois[k]).map(([k, r]) => `${r}: ${antes[k]?.toLocaleString("pt-BR") ?? "\u2014"} \u2192 ${depois[k]?.toLocaleString("pt-BR") ?? "\u2014"}`);
+    await registrar2(db, input.id, mudou.length ? `Dados alterados. ${mudou.join("; ")}` : "Dados alterados", ctx);
+    return { ok: true };
+  }),
+  mover: moduleProcedure(SLUG3).input(z51.object({ id, etapa: z51.enum(ETAPAS), motivo: z51.string().trim().max(300).nullable().optional() })).mutation(async ({ input, ctx }) => {
+    const db = await db_();
+    const mato = await buscar(db, input.id);
+    if (mato.etapa === input.etapa) return { ok: true };
+    if (input.etapa === "descartado" && !input.motivo) throw new TRPCError40({ code: "BAD_REQUEST", message: "Diga por que o mato foi descartado" });
+    const [c] = await db.$client.execute(`SELECT COUNT(*) AS n FROM mato_anexos WHERE mato_id = ? AND tipo = 'contrato' AND removido_em IS NULL`, [input.id]);
+    const faltas = pendenciasDaEtapa(input.etapa, mato.etapa, { ...mato, temContrato: Number(c[0]?.n ?? 0) > 0 });
+    if (faltas.length) throw new TRPCError40({ code: "BAD_REQUEST", message: `Para ir para ${ETAPA_LABEL[input.etapa]} falta: ${faltas.join(", ")}` });
+    await db.$client.execute(`UPDATE mato_compras SET etapa = ?, etapa_desde = NOW() WHERE id = ?`, [input.etapa, input.id]);
+    await registrar2(db, input.id, `${ETAPA_LABEL[mato.etapa]} \u2192 ${ETAPA_LABEL[input.etapa]}${input.motivo ? `. Motivo: ${input.motivo}` : ""}`, ctx);
+    return { ok: true };
+  }),
+  comentar: moduleProcedure(SLUG3).input(z51.object({ id, texto: z51.string().trim().min(1).max(2e3) })).mutation(async ({ input, ctx }) => {
+    const db = await db_();
+    await buscar(db, input.id);
+    await registrar2(db, input.id, input.texto, ctx);
+    return { ok: true };
+  }),
+  anexar: moduleProcedure(SLUG3).input(z51.object({ id, tipo: z51.enum(TIPOS_ANEXO), nome: z51.string().max(255), url: z51.string().url().startsWith("https://").max(2e3) })).mutation(async ({ input, ctx }) => {
+    const db = await db_();
+    await buscar(db, input.id);
+    await db.$client.execute(
+      `INSERT INTO mato_anexos (mato_id, tipo, nome, url, user_nome) VALUES (?, ?, ?, ?, ?)`,
+      [input.id, input.tipo, input.nome, input.url, ctx.user.name ?? null]
+    );
+    await registrar2(db, input.id, `Anexo adicionado: ${input.nome}`, ctx);
+    return { ok: true };
+  }),
+  removerAnexo: moduleProcedure(SLUG3).input(z51.object({ anexoId: id })).mutation(async ({ input, ctx }) => {
+    const db = await db_();
+    const [rows2] = await db.$client.execute(`SELECT mato_id, nome FROM mato_anexos WHERE id = ? AND removido_em IS NULL`, [input.anexoId]);
+    const a = rows2[0];
+    if (!a) throw new TRPCError40({ code: "NOT_FOUND", message: "Anexo n\xE3o encontrado" });
+    await db.$client.execute(`UPDATE mato_anexos SET removido_em = NOW() WHERE id = ?`, [input.anexoId]);
+    await registrar2(db, Number(a.mato_id), `Anexo removido: ${a.nome}`, ctx);
+    return { ok: true };
+  }),
+  excluir: moduleProcedure(SLUG3).input(z51.object({ id, motivo: z51.string().trim().min(3, "Informe o motivo da exclus\xE3o").max(300) })).mutation(async ({ input, ctx }) => {
+    const db = await db_();
+    await buscar(db, input.id);
+    await db.$client.execute(
+      `UPDATE mato_compras SET excluido_em = NOW(), excluido_por_nome = ?, excluido_motivo = ? WHERE id = ?`,
+      [ctx.user.name ?? null, input.motivo, input.id]
+    );
+    await registrar2(db, input.id, `Exclu\xEDdo. Motivo: ${input.motivo}`, ctx);
+    return { ok: true };
+  })
+});
+
 // server/routers/nfeCompras.ts
 init_trpc();
 init_permissions();
 init_sefaz();
 init_sincronizar();
 init_xml();
-import { z as z51 } from "zod";
-import { TRPCError as TRPCError40 } from "@trpc/server";
+import { z as z52 } from "zod";
+import { TRPCError as TRPCError41 } from "@trpc/server";
 
 // server/utils/nfeCompras/zip.ts
 import zlib2 from "zlib";
@@ -29472,10 +30260,10 @@ function criarZip(arquivos) {
   const dosHora = (agora.getHours() << 11 | agora.getMinutes() << 5 | Math.floor(agora.getSeconds() / 2)) & 65535;
   const dosData = (agora.getFullYear() - 1980 << 9 | agora.getMonth() + 1 << 5 | agora.getDate()) & 65535;
   for (const a of arquivos) {
-    const dados = Buffer.isBuffer(a.conteudo) ? a.conteudo : Buffer.from(a.conteudo, "utf8");
-    const comp = zlib2.deflateRawSync(dados);
+    const dados2 = Buffer.isBuffer(a.conteudo) ? a.conteudo : Buffer.from(a.conteudo, "utf8");
+    const comp = zlib2.deflateRawSync(dados2);
     const nome = Buffer.from(a.nome, "utf8");
-    const crc = crc32(dados);
+    const crc = crc32(dados2);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(67324752, 0);
     local.writeUInt16LE(20, 4);
@@ -29485,7 +30273,7 @@ function criarZip(arquivos) {
     local.writeUInt16LE(dosData, 12);
     local.writeUInt32LE(crc, 14);
     local.writeUInt32LE(comp.length, 18);
-    local.writeUInt32LE(dados.length, 22);
+    local.writeUInt32LE(dados2.length, 22);
     local.writeUInt16LE(nome.length, 26);
     local.writeUInt16LE(0, 28);
     partes.push(local, nome, comp);
@@ -29499,7 +30287,7 @@ function criarZip(arquivos) {
     cd.writeUInt16LE(dosData, 14);
     cd.writeUInt32LE(crc, 16);
     cd.writeUInt32LE(comp.length, 20);
-    cd.writeUInt32LE(dados.length, 24);
+    cd.writeUInt32LE(dados2.length, 24);
     cd.writeUInt16LE(nome.length, 28);
     cd.writeUInt32LE(offset, 42);
     central.push(cd, nome);
@@ -29548,7 +30336,7 @@ function lerZip(buf) {
 var MOD = "notas-compra";
 async function db0() {
   const db = await getDbNfe().catch((e) => {
-    throw new TRPCError40({ code: "INTERNAL_SERVER_ERROR", message: String(e?.message ?? e) });
+    throw new TRPCError41({ code: "INTERNAL_SERVER_ERROR", message: String(e?.message ?? e) });
   });
   await ensureNfeTables(db);
   return db;
@@ -29610,13 +30398,13 @@ var nfeComprasRouter = router({
       errosCiencia: Number(cont.erros_ciencia ?? 0)
     };
   }),
-  listar: moduleProcedure(MOD).input(z51.object({
-    ano: z51.number().int().min(2e3).max(2100),
-    mes: z51.number().int().min(1).max(12),
-    busca: z51.string().trim().max(100).optional(),
-    pagina: z51.number().int().min(1).default(1),
-    porPagina: z51.number().int().min(5).max(200).default(10),
-    incluirProprias: z51.boolean().optional()
+  listar: moduleProcedure(MOD).input(z52.object({
+    ano: z52.number().int().min(2e3).max(2100),
+    mes: z52.number().int().min(1).max(12),
+    busca: z52.string().trim().max(100).optional(),
+    pagina: z52.number().int().min(1).default(1),
+    porPagina: z52.number().int().min(5).max(200).default(10),
+    incluirProprias: z52.boolean().optional()
   })).query(async ({ input }) => {
     const db = await db0();
     const ini = `${input.ano}-${String(input.mes).padStart(2, "0")}-01`;
@@ -29637,11 +30425,11 @@ var nfeComprasRouter = router({
     const t2 = tot[0] ?? {};
     return { itens: rows2.map(mapNota), total: Number(t2.n ?? 0), valorTotal: Number(t2.v ?? 0) };
   }),
-  detalhe: moduleProcedure(MOD).input(z51.object({ id: z51.number().int().positive() })).query(async ({ input }) => {
+  detalhe: moduleProcedure(MOD).input(z52.object({ id: z52.number().int().positive() })).query(async ({ input }) => {
     const db = await db0();
     const [rows2] = await db.$client.execute(`SELECT ${COLS}, xml FROM nfe_compras WHERE id = ?`, [input.id]);
     const r = rows2[0];
-    if (!r) throw new TRPCError40({ code: "NOT_FOUND", message: "Nota n\xE3o encontrada" });
+    if (!r) throw new TRPCError41({ code: "NOT_FOUND", message: "Nota n\xE3o encontrada" });
     let det = null;
     if (r.xml) {
       try {
@@ -29653,18 +30441,18 @@ var nfeComprasRouter = router({
     return { nota: mapNota(r), detalhe: det };
   }),
   /** XML para baixar (completo; se ainda não chegou, o resumo). */
-  xml: moduleProcedure(MOD).input(z51.object({ id: z51.number().int().positive() })).query(async ({ input }) => {
+  xml: moduleProcedure(MOD).input(z52.object({ id: z52.number().int().positive() })).query(async ({ input }) => {
     const db = await db0();
     const [rows2] = await db.$client.execute(`SELECT ${COLS}, xml, xml_resumo FROM nfe_compras WHERE id = ?`, [input.id]);
     const r = rows2[0];
-    if (!r) throw new TRPCError40({ code: "NOT_FOUND", message: "Nota n\xE3o encontrada" });
+    if (!r) throw new TRPCError41({ code: "NOT_FOUND", message: "Nota n\xE3o encontrada" });
     const n = mapNota(r);
     const conteudo = r.xml ?? r.xml_resumo;
-    if (!conteudo) throw new TRPCError40({ code: "NOT_FOUND", message: "XML ainda n\xE3o dispon\xEDvel" });
+    if (!conteudo) throw new TRPCError41({ code: "NOT_FOUND", message: "XML ainda n\xE3o dispon\xEDvel" });
     return { nome: `${nomeArquivo(n)}${r.xml ? "" : "_resumo"}.xml`, conteudo: String(conteudo), completo: !!r.xml };
   }),
   /** Todos os XMLs completos do mês num ZIP (base64), para o contador. */
-  zipMes: moduleProcedure(MOD).input(z51.object({ ano: z51.number().int(), mes: z51.number().int().min(1).max(12) })).mutation(async ({ input }) => {
+  zipMes: moduleProcedure(MOD).input(z52.object({ ano: z52.number().int(), mes: z52.number().int().min(1).max(12) })).mutation(async ({ input }) => {
     const db = await db0();
     const ini = `${input.ano}-${String(input.mes).padStart(2, "0")}-01`;
     const [rows2] = await db.$client.execute(
@@ -29672,30 +30460,30 @@ var nfeComprasRouter = router({
       [ambienteAtual(), ini, ini]
     );
     const lista = rows2;
-    if (!lista.length) throw new TRPCError40({ code: "NOT_FOUND", message: "Nenhuma nota com XML completo neste m\xEAs" });
+    if (!lista.length) throw new TRPCError41({ code: "NOT_FOUND", message: "Nenhuma nota com XML completo neste m\xEAs" });
     const zip = criarZip(lista.map((r) => ({ nome: `${nomeArquivo(mapNota(r))}.xml`, conteudo: String(r.xml) })));
     return { nome: `NFe_compras_${input.ano}-${String(input.mes).padStart(2, "0")}.zip`, base64: zip.toString("base64"), quantidade: lista.length };
   }),
   atualizarAgora: moduleProcedure(MOD).mutation(async () => sincronizarNfeCompras({ origem: "manual" })),
-  buscarPorChave: moduleProcedure(MOD).input(z51.object({ chave: z51.string().transform((s) => s.replace(/\D/g, "")).pipe(z51.string().length(44, "A chave tem 44 d\xEDgitos")) })).mutation(async ({ input }) => {
-    if (!modoSefaz()) throw new TRPCError40({ code: "PRECONDITION_FAILED", message: "A busca na SEFAZ est\xE1 desligada: as notas v\xEAm do Conta Azul." });
+  buscarPorChave: moduleProcedure(MOD).input(z52.object({ chave: z52.string().transform((s) => s.replace(/\D/g, "")).pipe(z52.string().length(44, "A chave tem 44 d\xEDgitos")) })).mutation(async ({ input }) => {
+    if (!modoSefaz()) throw new TRPCError41({ code: "PRECONDITION_FAILED", message: "A busca na SEFAZ est\xE1 desligada: as notas v\xEAm do Conta Azul." });
     const db = await db0();
     let cnpj;
     try {
       cnpj = carregarCertificado().cnpj;
     } catch (e) {
-      throw new TRPCError40({ code: "PRECONDITION_FAILED", message: String(e?.message ?? e) });
+      throw new TRPCError41({ code: "PRECONDITION_FAILED", message: String(e?.message ?? e) });
     }
     try {
       const r = await buscarPorChave(db, ambienteAtual(), input.chave, cnpj);
       if (!r.achou) return { ok: false, mensagem: `SEFAZ: ${r.cStat} - ${r.xMotivo}` };
       return { ok: true, mensagem: r.completa ? "Nota encontrada com XML completo." : "Nota encontrada (resumo). O XML completo chega depois da Ci\xEAncia da Opera\xE7\xE3o." };
     } catch (e) {
-      throw new TRPCError40({ code: "BAD_GATEWAY", message: String(e?.message ?? e) });
+      throw new TRPCError41({ code: "BAD_GATEWAY", message: String(e?.message ?? e) });
     }
   }),
   /** Importa um arquivo baixado do Conta Azul (ou de outro lugar): um XML de NF-e, ou um ZIP com vários XMLs. */
-  importarArquivo: moduleProcedure(MOD).input(z51.object({ nome: z51.string().max(255), base64: z51.string().min(10).max(4e7) })).mutation(async ({ input }) => {
+  importarArquivo: moduleProcedure(MOD).input(z52.object({ nome: z52.string().max(255), base64: z52.string().min(10).max(4e7) })).mutation(async ({ input }) => {
     const db = await db0();
     const amb = ambienteAtual();
     let cnpj = "";
@@ -29710,7 +30498,7 @@ var nfeComprasRouter = router({
       try {
         arquivos = lerZip(buf).filter((a) => /\.xml$/i.test(a.nome));
       } catch (e) {
-        throw new TRPCError40({ code: "BAD_REQUEST", message: `${input.nome}: ${e?.message ?? "ZIP inv\xE1lido"}` });
+        throw new TRPCError41({ code: "BAD_REQUEST", message: `${input.nome}: ${e?.message ?? "ZIP inv\xE1lido"}` });
       }
     } else arquivos = [{ nome: input.nome, dados: buf }];
     let novas = 0, atualizadas = 0, canceladas = 0, emitidas = 0;
@@ -29767,12 +30555,12 @@ var nfeComprasRouter = router({
 init_trpc();
 init_permissions();
 init_modulosAtivos();
-import { z as z52 } from "zod";
-import { TRPCError as TRPCError41 } from "@trpc/server";
-async function getDbOrThrow4() {
+import { z as z53 } from "zod";
+import { TRPCError as TRPCError42 } from "@trpc/server";
+async function getDbOrThrow5() {
   const { getDb: getDb2 } = await Promise.resolve().then(() => (init_db(), db_exports));
   const db = await getDb2();
-  if (!db) throw new TRPCError41({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
+  if (!db) throw new TRPCError42({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
   return db;
 }
 var modulosConfigRouter = router({
@@ -29780,7 +30568,7 @@ var modulosConfigRouter = router({
   inativos: protectedProcedure.query(async () => Array.from(await modulosInativos())),
   // Administrador: todos os módulos com o estado de cada um.
   listar: adminProcedure.query(async () => {
-    const db = await getDbOrThrow4();
+    const db = await getDbOrThrow5();
     await ensureModuloConfig(db);
     const [rows2] = await db.$client.execute(`SELECT slug, ativo, atualizado_por_nome, updated_at FROM modulo_config`);
     const mapa = /* @__PURE__ */ new Map();
@@ -29800,9 +30588,9 @@ var modulosConfigRouter = router({
       atualizadoEm: mapa.get(m.slug)?.em ?? null
     }));
   }),
-  definir: adminProcedure.input(z52.object({ slug: z52.string().max(60), ativo: z52.boolean() })).mutation(async ({ input, ctx }) => {
-    if (!SYSTEM_MODULES.some((m) => m.slug === input.slug)) throw new TRPCError41({ code: "BAD_REQUEST", message: "M\xF3dulo desconhecido" });
-    const db = await getDbOrThrow4();
+  definir: adminProcedure.input(z53.object({ slug: z53.string().max(60), ativo: z53.boolean() })).mutation(async ({ input, ctx }) => {
+    if (!SYSTEM_MODULES.some((m) => m.slug === input.slug)) throw new TRPCError42({ code: "BAD_REQUEST", message: "M\xF3dulo desconhecido" });
+    const db = await getDbOrThrow5();
     await ensureModuloConfig(db);
     await db.$client.execute(
       `INSERT INTO modulo_config (slug, ativo, atualizado_por, atualizado_por_nome) VALUES (?, ?, ?, ?)
@@ -29816,18 +30604,18 @@ var modulosConfigRouter = router({
 
 // server/routers/quickAccess.ts
 init_trpc();
-import { z as z53 } from "zod";
-import { TRPCError as TRPCError42 } from "@trpc/server";
-async function getDbOrThrow5() {
+import { z as z54 } from "zod";
+import { TRPCError as TRPCError43 } from "@trpc/server";
+async function getDbOrThrow6() {
   const { getDb: getDb2 } = await Promise.resolve().then(() => (init_db(), db_exports));
   const db = await getDb2();
-  if (!db) throw new TRPCError42({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
+  if (!db) throw new TRPCError43({ code: "INTERNAL_SERVER_ERROR", message: "Banco indispon\xEDvel" });
   return db;
 }
-var ensurePromise6 = null;
+var ensurePromise7 = null;
 function ensureTable(db) {
-  if (!ensurePromise6) {
-    ensurePromise6 = (async () => {
+  if (!ensurePromise7) {
+    ensurePromise7 = (async () => {
       await db.$client.execute(`
         CREATE TABLE IF NOT EXISTS user_quick_access (
           user_id INT PRIMARY KEY,
@@ -29836,17 +30624,17 @@ function ensureTable(db) {
         )
       `);
     })().catch((e) => {
-      ensurePromise6 = null;
+      ensurePromise7 = null;
       throw e;
     });
   }
-  return ensurePromise6;
+  return ensurePromise7;
 }
 var quickAccessRouter = router({
   // null = sem personalização (usa o padrão)
   get: protectedProcedure.query(async ({ ctx }) => {
     if (ctx.user.role !== "admin") return { itens: null };
-    const db = await getDbOrThrow5();
+    const db = await getDbOrThrow6();
     await ensureTable(db);
     const [rows2] = await db.$client.execute(`SELECT itens_json FROM user_quick_access WHERE user_id = ?`, [ctx.user.id]);
     const r = rows2[0];
@@ -29858,9 +30646,9 @@ var quickAccessRouter = router({
       return { itens: null };
     }
   }),
-  save: protectedProcedure.input(z53.object({ itens: z53.array(z53.string().max(80)).max(60) })).mutation(async ({ ctx, input }) => {
-    if (ctx.user.role !== "admin") throw new TRPCError42({ code: "FORBIDDEN", message: "S\xF3 administradores podem personalizar o Painel" });
-    const db = await getDbOrThrow5();
+  save: protectedProcedure.input(z54.object({ itens: z54.array(z54.string().max(80)).max(60) })).mutation(async ({ ctx, input }) => {
+    if (ctx.user.role !== "admin") throw new TRPCError43({ code: "FORBIDDEN", message: "S\xF3 administradores podem personalizar o Painel" });
+    const db = await getDbOrThrow6();
     await ensureTable(db);
     await db.$client.execute(
       `INSERT INTO user_quick_access (user_id, itens_json) VALUES (?, ?) ON DUPLICATE KEY UPDATE itens_json = VALUES(itens_json)`,
@@ -29870,8 +30658,8 @@ var quickAccessRouter = router({
   }),
   // Volta ao padrão
   reset: protectedProcedure.mutation(async ({ ctx }) => {
-    if (ctx.user.role !== "admin") throw new TRPCError42({ code: "FORBIDDEN" });
-    const db = await getDbOrThrow5();
+    if (ctx.user.role !== "admin") throw new TRPCError43({ code: "FORBIDDEN" });
+    const db = await getDbOrThrow6();
     await ensureTable(db);
     await db.$client.execute(`DELETE FROM user_quick_access WHERE user_id = ?`, [ctx.user.id]);
     return { ok: true };
@@ -29882,7 +30670,7 @@ var quickAccessRouter = router({
 init_weeklyGoals2();
 
 // server/routers/contasReceber.ts
-import { z as z55 } from "zod";
+import { z as z56 } from "zod";
 init_trpc();
 init_permissions();
 
@@ -29930,23 +30718,23 @@ function soDigitos(s) {
 }
 
 // server/routers/contasReceber.ts
-var data2 = z55.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-var entrada = z55.object({
-  mes: z55.number().min(1).max(12),
-  ano: z55.number().min(2020).max(2100),
+var data2 = z56.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var entrada = z56.object({
+  mes: z56.number().min(1).max(12),
+  ano: z56.number().min(2020).max(2100),
   /** período de emissão (NF/boleto) ou entrega (carga); quando informado, substitui o mês */
   dataInicio: data2.optional(),
   dataFim: data2.optional(),
-  cnpj: z55.string().optional(),
-  pesquisa: z55.string().optional(),
-  statusFiltro: z55.enum(["todos", "em_aberto", "pago", "cancelado"]).default("todos")
+  cnpj: z56.string().optional(),
+  pesquisa: z56.string().optional(),
+  statusFiltro: z56.enum(["todos", "em_aberto", "pago", "cancelado"]).default("todos")
 });
-function num5(v) {
+function num6(v) {
   const s = String(v ?? "0").trim();
   const n = s.includes(",") ? parseFloat(s.replace(/\./g, "").replace(",", ".")) : parseFloat(s);
   return Number.isFinite(n) ? n : 0;
 }
-var dia = (v) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10);
+var dia2 = (v) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10);
 var SQL_DIGITOS = (col) => `REPLACE(REPLACE(REPLACE(REPLACE(${col}, '.', ''), '/', ''), '-', ''), ' ', '')`;
 async function getDbOrNull() {
   const { getDb: getDb2 } = await Promise.resolve().then(() => (init_db(), db_exports));
@@ -29986,15 +30774,15 @@ var contasReceberRouter = router({
       for (const r of rows2) {
         itens.push({
           fonte: "boleto",
-          valor: num5(r.valor),
+          valor: num6(r.valor),
           recebido: r.situacao === 3,
           cancelado: r.situacao === 2,
-          vencimento: dia(r.data_vencimento) || null,
+          vencimento: dia2(r.data_vencimento) || null,
           documento: `Boleto ${r.seu_numero || r.nosso_numero}${r.nf_referente ? ` \xB7 NF ${r.nf_referente}` : ""}`,
           nome: r.nome_pagador ?? null,
           cnpj: r.cnpj_pagador ?? null,
-          emissao: r.data_emissao ? dia(r.data_emissao) : null,
-          pagoEm: r.data_pagamento ? dia(r.data_pagamento) : null
+          emissao: r.data_emissao ? dia2(r.data_emissao) : null,
+          pagoEm: r.data_pagamento ? dia2(r.data_pagamento) : null
         });
       }
     } catch (e) {
@@ -30035,15 +30823,15 @@ var contasReceberRouter = router({
         }
         itens.push({
           fonte: "nf",
-          valor: num5(r.valor_total),
+          valor: num6(r.valor_total),
           recebido: pago,
           cancelado,
-          vencimento: r.data_previsao_pagamento ? dia(r.data_previsao_pagamento) : null,
+          vencimento: r.data_previsao_pagamento ? dia2(r.data_previsao_pagamento) : null,
           documento: `NF ${r.numero_nota ?? "-"}`,
           nome: r.nome_destinatario ?? null,
           cnpj: r.cnpj_destinatario ?? null,
-          emissao: r.data_emissao ? dia(r.data_emissao) : null,
-          pagoEm: r.data_pagamento_confirmado ? dia(r.data_pagamento_confirmado) : null
+          emissao: r.data_emissao ? dia2(r.data_emissao) : null,
+          pagoEm: r.data_pagamento_confirmado ? dia2(r.data_pagamento_confirmado) : null
         });
       }
     } catch (e) {
@@ -30068,7 +30856,7 @@ var contasReceberRouter = router({
       const pesq = input.pesquisa?.toLowerCase();
       for (const r of rows2) {
         if (pesq && !String(r.destino_nome ?? "").toLowerCase().includes(pesq) && !String(r.cnpj_cpf ?? "").includes(input.pesquisa)) continue;
-        const entrega = dia(r.delivery_date || r.date);
+        const entrega = dia2(r.delivery_date || r.date);
         const venc = /* @__PURE__ */ new Date(entrega + "T12:00:00");
         venc.setDate(venc.getDate() + Number(r.payment_term_days_after_delivery));
         const vencimento = venc.toISOString().slice(0, 10);
@@ -30086,7 +30874,7 @@ var contasReceberRouter = router({
           nome: r.destino_nome ?? null,
           cnpj: r.cnpj_cpf ?? null,
           emissao: entrega,
-          pagoEm: r.buyer_paid_at ? dia(r.buyer_paid_at) : null
+          pagoEm: r.buyer_paid_at ? dia2(r.buyer_paid_at) : null
         });
       }
     } catch (e) {
@@ -30124,7 +30912,7 @@ var contasReceberRouter = router({
 // server/routers/contaAzul.ts
 init_trpc();
 init_prazoPagamento();
-import { z as z56 } from "zod";
+import { z as z57 } from "zod";
 import axios2 from "axios";
 import zlib3 from "zlib";
 
@@ -30508,7 +31296,7 @@ async function syncNotasFiscais(mes, ano) {
   return { synced, errors };
 }
 var contaAzulRouter = router({
-  setRefreshToken: protectedProcedure.input(z56.object({ refreshToken: z56.string().min(10) })).mutation(async ({ input }) => {
+  setRefreshToken: protectedProcedure.input(z57.object({ refreshToken: z57.string().min(10) })).mutation(async ({ input }) => {
     const db = await getDbInstance();
     if (!db) throw new Error("DB indispon\xEDvel");
     await db.$client.execute(
@@ -30532,14 +31320,14 @@ var contaAzulRouter = router({
       configurado: Number(tokenRows?.[0]?.cnt ?? 0) > 0
     };
   }),
-  listNotasFiscais: protectedProcedure.input(z56.object({
-    mes: z56.number().min(1).max(12),
-    ano: z56.number().min(2020).max(2100),
+  listNotasFiscais: protectedProcedure.input(z57.object({
+    mes: z57.number().min(1).max(12),
+    ano: z57.number().min(2020).max(2100),
     // período de emissão (substitui o mês quando os dois são informados)
-    dataInicio: z56.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    dataFim: z56.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    pesquisa: z56.string().optional(),
-    incluirCanceladas: z56.boolean().optional()
+    dataInicio: z57.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dataFim: z57.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    pesquisa: z57.string().optional(),
+    incluirCanceladas: z57.boolean().optional()
   })).query(async ({ input }) => {
     const db = await getDbInstance();
     if (!db) return { notas: [], error: "DB indispon\xEDvel" };
@@ -30579,7 +31367,7 @@ var contaAzulRouter = router({
   }),
   // Resumo (Vencidos/Vencem hoje/A vencer/Recebidos/Total) apenas das NFs sem boleto correspondente.
   // O frontend soma este resultado ao summaryBoletos (Sicoob) para formar os cards finais.
-  summaryNFsSemBoleto: protectedProcedure.input(z56.object({ mes: z56.number().min(1).max(12), ano: z56.number().min(2020).max(2100) })).query(async ({ input }) => {
+  summaryNFsSemBoleto: protectedProcedure.input(z57.object({ mes: z57.number().min(1).max(12), ano: z57.number().min(2020).max(2100) })).query(async ({ input }) => {
     const db = await getDbInstance();
     if (!db) return { vencidos: 0, vencemHoje: 0, aVencer: 0, recebidos: 0, total: 0, error: "DB indispon\xEDvel" };
     const [rows2] = await db.$client.execute(
@@ -30607,10 +31395,10 @@ var contaAzulRouter = router({
     return { ...resumo, error: null };
   }),
   // Altera o Status NF (manual). Registra auditoria e, se "pago", a data de pagamento confirmado.
-  updateStatusNf: protectedProcedure.input(z56.object({
-    id: z56.number(),
-    novoStatus: z56.enum(["em_aberto", "pago", "cancelado"]),
-    dataPagamentoConfirmado: z56.string().optional()
+  updateStatusNf: protectedProcedure.input(z57.object({
+    id: z57.number(),
+    novoStatus: z57.enum(["em_aberto", "pago", "cancelado"]),
+    dataPagamentoConfirmado: z57.string().optional()
     // "YYYY-MM-DD" — obrigatório apenas quando novoStatus = pago (default: hoje)
   })).mutation(async ({ input, ctx }) => {
     const db = await getDbInstance();
@@ -30639,7 +31427,7 @@ var contaAzulRouter = router({
   // Guarda o valor original (só na primeira edição) e registra no log de auditoria com o
   // Anexa/troca o comprovante de pagamento da NF. O upload em si (Cloudinary) acontece no
   // cliente; aqui só grava a URL já pronta.
-  updateReceiptNF: protectedProcedure.input(z56.object({ id: z56.number(), receiptUrl: z56.string().url() })).mutation(async ({ input }) => {
+  updateReceiptNF: protectedProcedure.input(z57.object({ id: z57.number(), receiptUrl: z57.string().url() })).mutation(async ({ input }) => {
     const db = await getDbInstance();
     if (!db) throw new Error("DB indispon\xEDvel");
     await db.$client.execute(`UPDATE notas_fiscais SET receipt_url = ? WHERE id = ?`, [input.receiptUrl, input.id]);
@@ -30647,7 +31435,7 @@ var contaAzulRouter = router({
   }),
   // motivo — comum quando o cliente desconta na hora de pagar por divergência de peso
   // entre o que a NF declara e o que foi efetivamente entregue/pesado.
-  updateValorNF: protectedProcedure.input(z56.object({ id: z56.number(), valor: z56.string(), observacao: z56.string().min(1, "Informe o motivo do ajuste") })).mutation(async ({ input, ctx }) => {
+  updateValorNF: protectedProcedure.input(z57.object({ id: z57.number(), valor: z57.string(), observacao: z57.string().min(1, "Informe o motivo do ajuste") })).mutation(async ({ input, ctx }) => {
     const db = await getDbInstance();
     if (!db) throw new Error("DB indispon\xEDvel");
     const [rows2] = await db.$client.execute(
@@ -30668,7 +31456,7 @@ var contaAzulRouter = router({
     return { success: true };
   }),
   // Histórico de alterações de uma NF (auditoria)
-  historicoStatusNf: protectedProcedure.input(z56.object({ notaFiscalId: z56.number() })).query(async ({ input }) => {
+  historicoStatusNf: protectedProcedure.input(z57.object({ notaFiscalId: z57.number() })).query(async ({ input }) => {
     const db = await getDbInstance();
     if (!db) return { historico: [], error: "DB indispon\xEDvel" };
     const [rows2] = await db.$client.execute(
@@ -30677,7 +31465,7 @@ var contaAzulRouter = router({
     );
     return { historico: rows2 ?? [], error: null };
   }),
-  syncNotasFiscais: protectedProcedure.input(z56.object({ mes: z56.number().min(1).max(12), ano: z56.number().min(2020).max(2100) })).mutation(async ({ input }) => {
+  syncNotasFiscais: protectedProcedure.input(z57.object({ mes: z57.number().min(1).max(12), ano: z57.number().min(2020).max(2100) })).mutation(async ({ input }) => {
     try {
       return { success: true, ...await syncNotasFiscais(input.mes, input.ano) };
     } catch (e) {
@@ -30691,7 +31479,7 @@ init_trpc();
 init_db();
 init_schema();
 init_cloudinary();
-import { z as z57 } from "zod";
+import { z as z58 } from "zod";
 import { desc as desc33, eq as eq44, and as and26, sql as sql30 } from "drizzle-orm";
 async function getNextActionCode(db) {
   if (!db) return "AC-00001";
@@ -30703,8 +31491,8 @@ async function getNextActionCode(db) {
     if (!rows2 || rows2.length === 0) return "AC-00001";
     const last = rows2[0]?.action_code;
     if (!last) return "AC-00001";
-    const num6 = parseInt(last.replace("AC-", ""), 10);
-    return `AC-${String(num6 + 1).padStart(5, "0")}`;
+    const num7 = parseInt(last.replace("AC-", ""), 10);
+    return `AC-${String(num7 + 1).padStart(5, "0")}`;
   } catch {
     return "AC-00001";
   }
@@ -30716,9 +31504,9 @@ var fiscalNotesRouter = router({
     return { actionCode: await getNextActionCode(db) };
   }),
   // Listar todas as notas com filtros
-  list: protectedProcedure.input(z57.object({
-    quantityType: z57.enum(["m3", "ton", "all"]).optional(),
-    status: z57.enum(["available", "used", "all"]).optional()
+  list: protectedProcedure.input(z58.object({
+    quantityType: z58.enum(["m3", "ton", "all"]).optional(),
+    status: z58.enum(["available", "used", "all"]).optional()
   }).optional()).query(async ({ input }) => {
     const db = await getDb();
     if (!db) return [];
@@ -30733,8 +31521,8 @@ var fiscalNotesRouter = router({
     return rows2;
   }),
   // Listar apenas notas disponíveis para o select no Controle de Cargas
-  getAvailable: protectedProcedure.input(z57.object({
-    quantityType: z57.enum(["m3", "ton", "all"]).optional()
+  getAvailable: protectedProcedure.input(z58.object({
+    quantityType: z58.enum(["m3", "ton", "all"]).optional()
   }).optional()).query(async ({ input }) => {
     const db = await getDb();
     if (!db) return [];
@@ -30746,16 +31534,16 @@ var fiscalNotesRouter = router({
     return rows2;
   }),
   // Criar nova nota/ação
-  create: protectedProcedure.input(z57.object({
-    invoiceNumber: z57.string().optional(),
-    issueDate: z57.string(),
-    quantityType: z57.enum(["m3", "ton"]),
-    quantity: z57.string(),
-    fileBase64: z57.string().optional(),
+  create: protectedProcedure.input(z58.object({
+    invoiceNumber: z58.string().optional(),
+    issueDate: z58.string(),
+    quantityType: z58.enum(["m3", "ton"]),
+    quantity: z58.string(),
+    fileBase64: z58.string().optional(),
     // base64 do arquivo
-    fileName: z57.string().optional(),
-    fileMimeType: z57.string().optional(),
-    notes: z57.string().optional()
+    fileName: z58.string().optional(),
+    fileMimeType: z58.string().optional(),
+    notes: z58.string().optional()
   })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) throw new Error("Banco indispon\xEDvel");
@@ -30785,13 +31573,13 @@ var fiscalNotesRouter = router({
     return { success: true, actionCode };
   }),
   // Marcar nota como utilizada (chamado ao salvar uma carga)
-  markAsUsed: protectedProcedure.input(z57.object({
-    id: z57.number(),
-    cargoId: z57.number().optional(),
-    clientId: z57.number().optional(),
-    clientName: z57.string().optional(),
-    destination: z57.string().optional(),
-    workLocation: z57.string().optional()
+  markAsUsed: protectedProcedure.input(z58.object({
+    id: z58.number(),
+    cargoId: z58.number().optional(),
+    clientId: z58.number().optional(),
+    clientName: z58.string().optional(),
+    destination: z58.string().optional(),
+    workLocation: z58.string().optional()
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Banco indispon\xEDvel");
@@ -30812,26 +31600,26 @@ var fiscalNotesRouter = router({
     return { success: true };
   }),
   // Editar nota/ação (data, quantidade, NF, observações, arquivo)
-  update: protectedProcedure.input(z57.object({
-    id: z57.number(),
-    invoiceNumber: z57.string().optional(),
-    issueDate: z57.string().optional(),
-    quantityType: z57.enum(["m3", "ton"]).optional(),
-    quantity: z57.string().optional(),
-    fileBase64: z57.string().optional(),
-    fileName: z57.string().optional(),
-    fileMimeType: z57.string().optional(),
-    notes: z57.string().optional()
+  update: protectedProcedure.input(z58.object({
+    id: z58.number(),
+    invoiceNumber: z58.string().optional(),
+    issueDate: z58.string().optional(),
+    quantityType: z58.enum(["m3", "ton"]).optional(),
+    quantity: z58.string().optional(),
+    fileBase64: z58.string().optional(),
+    fileName: z58.string().optional(),
+    fileMimeType: z58.string().optional(),
+    notes: z58.string().optional()
   })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Banco indispon\xEDvel");
-    const { id, fileBase64, fileName, fileMimeType, ...fields } = input;
+    const { id: id2, fileBase64, fileName, fileMimeType, ...fields } = input;
     let fileUrl;
     if (fileBase64 && fileName) {
       try {
         const buffer = Buffer.from(fileBase64, "base64");
         const ext = fileName.split(".").pop() || "pdf";
-        const result = await cloudinaryUpload(buffer, "btree", `fiscal-note-edit-${id}-${Date.now()}.${ext}`);
+        const result = await cloudinaryUpload(buffer, "btree", `fiscal-note-edit-${id2}-${Date.now()}.${ext}`);
         fileUrl = result.url;
       } catch (e) {
         console.error("Erro upload fiscal note update:", e);
@@ -30844,11 +31632,11 @@ var fiscalNotesRouter = router({
     if (fields.quantity) updateData.quantity = fields.quantity;
     if (fields.notes !== void 0) updateData.notes = fields.notes || null;
     if (fileUrl) updateData.fileUrl = fileUrl;
-    await db.update(fiscalNotes).set(updateData).where(eq44(fiscalNotes.id, id));
+    await db.update(fiscalNotes).set(updateData).where(eq44(fiscalNotes.id, id2));
     return { success: true };
   }),
   // Liberar nota (desfazer uso — admin)
-  release: protectedProcedure.input(z57.object({ id: z57.number() })).mutation(async ({ input }) => {
+  release: protectedProcedure.input(z58.object({ id: z58.number() })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Banco indispon\xEDvel");
     await db.update(fiscalNotes).set({
@@ -30861,20 +31649,20 @@ var fiscalNotesRouter = router({
     return { success: true };
   }),
   // Deletar nota (somente disponíveis)
-  delete: protectedProcedure.input(z57.object({ id: z57.number() })).mutation(async ({ input }) => {
+  delete: protectedProcedure.input(z58.object({ id: z58.number() })).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Banco indispon\xEDvel");
     await db.delete(fiscalNotes).where(eq44(fiscalNotes.id, input.id));
     return { success: true };
   }),
   // Relatório-planilha: notas com dados da carga, local e destino
-  report: protectedProcedure.input(z57.object({
-    workLocationId: z57.number().optional(),
-    destinationId: z57.number().optional(),
-    dateFrom: z57.string().optional(),
-    dateTo: z57.string().optional(),
-    search: z57.string().optional(),
-    limit: z57.number().optional().default(500)
+  report: protectedProcedure.input(z58.object({
+    workLocationId: z58.number().optional(),
+    destinationId: z58.number().optional(),
+    dateFrom: z58.string().optional(),
+    dateTo: z58.string().optional(),
+    search: z58.string().optional(),
+    limit: z58.number().optional().default(500)
   }).optional()).query(async ({ input }) => {
     const db = await getDb();
     if (!db) return [];
@@ -30971,7 +31759,7 @@ var fiscalNotesRouter = router({
 // server/routers/notificationSettings.ts
 init_trpc();
 init_db();
-import { z as z58 } from "zod";
+import { z as z59 } from "zod";
 import { sql as sql31 } from "drizzle-orm";
 var JOB_KEYS = ["pagamentosPendentes", "boletoCombustivel", "fechamentoSemanal"];
 var JOB_META = {
@@ -31112,11 +31900,11 @@ var notificationSettingsRouter = router({
   // Define quem são os responsáveis (global, pode ser mais de um) pela emissão de NF do
   // Controle de Cargas. Cada item pode ser um colaborador cadastrado (collaboratorId) OU um
   // contato avulso (manualName/manualPhone), pra quando a pessoa não tem cadastro no sistema.
-  updateCargoNfResponsible: protectedProcedure.input(z58.object({
-    recipients: z58.array(z58.object({
-      collaboratorId: z58.number().nullable(),
-      manualName: z58.string().nullable().optional(),
-      manualPhone: z58.string().nullable().optional()
+  updateCargoNfResponsible: protectedProcedure.input(z59.object({
+    recipients: z59.array(z59.object({
+      collaboratorId: z59.number().nullable(),
+      manualName: z59.string().nullable().optional(),
+      manualPhone: z59.string().nullable().optional()
     }))
   })).mutation(async ({ input }) => {
     const db = await getDb();
@@ -31126,11 +31914,11 @@ var notificationSettingsRouter = router({
     return { ok: true };
   }),
   // Idem, pra quem recebe o aviso de "nova solicitação de compra".
-  updatePurchaseRequestNewResponsible: protectedProcedure.input(z58.object({
-    recipients: z58.array(z58.object({
-      collaboratorId: z58.number().nullable(),
-      manualName: z58.string().nullable().optional(),
-      manualPhone: z58.string().nullable().optional()
+  updatePurchaseRequestNewResponsible: protectedProcedure.input(z59.object({
+    recipients: z59.array(z59.object({
+      collaboratorId: z59.number().nullable(),
+      manualName: z59.string().nullable().optional(),
+      manualPhone: z59.string().nullable().optional()
     }))
   })).mutation(async ({ input }) => {
     const db = await getDb();
@@ -31139,12 +31927,12 @@ var notificationSettingsRouter = router({
     await setSetting(db, "purchaseRequestNewResponsible", input);
     return { ok: true };
   }),
-  update: protectedProcedure.input(z58.record(z58.string(), z58.object({
-    enabled: z58.boolean(),
-    hour: z58.number().int().min(0).max(23),
-    minute: z58.number().int().min(0).max(59),
-    weekday: z58.number().int().min(0).max(6).nullable(),
-    whatsappCollaboratorIds: z58.array(z58.number())
+  update: protectedProcedure.input(z59.record(z59.string(), z59.object({
+    enabled: z59.boolean(),
+    hour: z59.number().int().min(0).max(23),
+    minute: z59.number().int().min(0).max(59),
+    weekday: z59.number().int().min(0).max(6).nullable(),
+    whatsappCollaboratorIds: z59.array(z59.number())
   }))).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Banco de dados indispon\xEDvel");
@@ -31152,9 +31940,9 @@ var notificationSettingsRouter = router({
     await setSetting(db, "jobConfig", input);
     return { ok: true };
   }),
-  updateClientConfig: protectedProcedure.input(z58.record(z58.string(), z58.object({
-    enabled: z58.boolean(),
-    clientIds: z58.array(z58.number())
+  updateClientConfig: protectedProcedure.input(z59.record(z59.string(), z59.object({
+    enabled: z59.boolean(),
+    clientIds: z59.array(z59.number())
   }))).mutation(async ({ input }) => {
     const db = await getDb();
     if (!db) throw new Error("Banco de dados indispon\xEDvel");
@@ -31165,7 +31953,7 @@ var notificationSettingsRouter = router({
 });
 
 // server/routers.ts
-import { z as z59 } from "zod";
+import { z as z60 } from "zod";
 init_db();
 import { SignJWT } from "jose";
 
@@ -31347,16 +32135,16 @@ var appRouter = router({
   }),
   auth: router({
     me: publicProcedure.query((opts) => opts.ctx.user),
-    register: publicProcedure.input(z59.object({
-      name: z59.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
-      email: z59.string().email("Email inv\xE1lido"),
-      password: z59.string().min(6, "Senha deve ter pelo menos 6 caracteres")
+    register: publicProcedure.input(z60.object({
+      name: z60.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
+      email: z60.string().email("Email inv\xE1lido"),
+      password: z60.string().min(6, "Senha deve ter pelo menos 6 caracteres")
     })).mutation(async ({ input, ctx }) => {
       try {
         const user = await registerUser(input);
         const sessionToken = await createSessionToken(user.id, user.email, user.name);
         const cookieOptions = getSessionCookieOptions(ctx.req);
-        ctx.res.cookie(COOKIE_NAME, sessionToken, cookieOptions);
+        ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
         return {
           success: true,
           user
@@ -31365,15 +32153,15 @@ var appRouter = router({
         throw new Error(error instanceof Error ? error.message : "Erro ao registrar usu\xE1rio");
       }
     }),
-    login: publicProcedure.input(z59.object({
-      email: z59.string().email("Email inv\xE1lido"),
-      password: z59.string().min(1, "Senha \xE9 obrigat\xF3ria")
+    login: publicProcedure.input(z60.object({
+      email: z60.string().email("Email inv\xE1lido"),
+      password: z60.string().min(1, "Senha \xE9 obrigat\xF3ria")
     })).mutation(async ({ input, ctx }) => {
       try {
         const user = await loginUser(input.email, input.password);
         const sessionToken = await createSessionToken(user.id, user.email, user.name);
         const cookieOptions = getSessionCookieOptions(ctx.req);
-        ctx.res.cookie(COOKIE_NAME, sessionToken, cookieOptions);
+        ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
         return {
           success: true,
           user
@@ -31386,11 +32174,11 @@ var appRouter = router({
       }
     }),
     // Rota de seed para criar/atualizar admin (apenas para uso interno)
-    seedAdmin: publicProcedure.input(z59.object({
-      seedKey: z59.string(),
-      email: z59.string().email(),
-      name: z59.string(),
-      password: z59.string().min(4)
+    seedAdmin: publicProcedure.input(z60.object({
+      seedKey: z60.string(),
+      email: z60.string().email(),
+      name: z60.string(),
+      password: z60.string().min(4)
     })).mutation(async ({ input }) => {
       if (input.seedKey !== "BTREE_SEED_2026") {
         throw new Error("Chave inv\xE1lida");
@@ -31400,9 +32188,9 @@ var appRouter = router({
       return { success: true, message: `Admin ${input.email} ${result.action === "updated" ? "atualizado" : "criado"} com sucesso` };
     }),
     // Solicitar recuperação de senha
-    forgotPassword: publicProcedure.input(z59.object({
-      email: z59.string().email("Email inv\xE1lido"),
-      origin: z59.string().url().optional()
+    forgotPassword: publicProcedure.input(z60.object({
+      email: z60.string().email("Email inv\xE1lido"),
+      origin: z60.string().url().optional()
     })).mutation(async ({ input }) => {
       const user = await getUserByEmail(input.email);
       if (!user) {
@@ -31416,9 +32204,9 @@ var appRouter = router({
       return { success: true };
     }),
     // Redefinir senha com token
-    resetPassword: publicProcedure.input(z59.object({
-      token: z59.string().min(1),
-      password: z59.string().min(6, "Senha deve ter pelo menos 6 caracteres")
+    resetPassword: publicProcedure.input(z60.object({
+      token: z60.string().min(1),
+      password: z60.string().min(6, "Senha deve ter pelo menos 6 caracteres")
     })).mutation(async ({ input }) => {
       const resetToken = await getValidResetToken(input.token);
       if (!resetToken) {
@@ -31487,7 +32275,7 @@ var appRouter = router({
   notificationSettings: notificationSettingsRouter,
   // Procedure de migração para criar tabelas faltantes na produção
   migrations: router({
-    run: publicProcedure.input(z59.object({ key: z59.string() })).mutation(async ({ input }) => {
+    run: publicProcedure.input(z60.object({ key: z60.string() })).mutation(async ({ input }) => {
       if (input.key !== "BTREE_SEED_2026") throw new Error("Chave inv\xE1lida");
       const { getDb: getDb2 } = await Promise.resolve().then(() => (init_db(), db_exports));
       const db = await getDb2();
@@ -31542,6 +32330,7 @@ var appRouter = router({
   financialReal: financialRealRouter,
   custos: custosRouter,
   tarefas: tarefasRouter,
+  matos: matosRouter,
   nfeCompras: nfeComprasRouter,
   modulosConfig: modulosConfigRouter,
   quickAccess: quickAccessRouter,

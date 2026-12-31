@@ -8,14 +8,57 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure, adminProcedure, router } from "../_core/trpc";
-import { moduleProcedure } from "./permissions";
+import { moduleProcedure, resolveUserPermissions } from "./permissions";
 import { getDb } from "../db";
 import { notifyUsers } from "./notifications";
+import { eanChecksum, idFromSku, normalizeScan, similarNames, MOTIVOS_SAIDA_CODES, planoEstorno, restanteDevolvivel } from "../utils/stockCodes";
+
+// SKU interno (BT-000123) = coluna GERADA (virtual) a partir do id: aparece sozinha em qualquer produto, é única
+// porque o id é único e nunca muda (MariaDB não aceita índice nem coluna gravada sobre o id automático). Códigos de barras ficam em tabela própria (um produto pode ter vários; cada código é único).
+let codesReady: Promise<void> | null = null;
+async function ensureCodes(pool: any) {
+  const [t] = await pool.execute(`SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'stock_products'`);
+  if (!Number(t[0]?.n)) return; // catálogo ainda não existe: a migração geral cria; tenta de novo no próximo uso
+  const [c] = await pool.execute(`SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'stock_products' AND column_name = 'sku'`);
+  if (!Number(c[0]?.n)) {
+    await pool.execute(`ALTER TABLE stock_products ADD COLUMN sku VARCHAR(16) GENERATED ALWAYS AS (CONCAT('BT-', IF(id < 1000000, LPAD(id, 6, '0'), id))) VIRTUAL`);
+  }
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS stock_product_barcodes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      product_id INT NOT NULL,
+      barcode VARCHAR(64) NOT NULL,
+      kind VARCHAR(12) NOT NULL DEFAULT 'ean',
+      pack_qty DECIMAL(14,3) NOT NULL DEFAULT 1,
+      created_by INT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY stock_barcode_unique (barcode),
+      KEY stock_barcode_product (product_id)
+    )`);
+  // Motivo da saída em lista, vínculo estorno/devolução com a saída original e retirada encerrada por baixa
+  const addCol = async (table: string, col: string, def: string) => {
+    const [x] = await pool.execute(`SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`, [table, col]);
+    if (!Number(x[0]?.n)) await pool.execute(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+  };
+  await addCol("stock_movements", "reason_code", "VARCHAR(20) NULL");
+  await addCol("stock_movements", "origin_movement_id", "INT NULL");
+  const [ix] = await pool.execute(`SELECT COUNT(*) AS n FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'stock_movements' AND index_name = 'stock_movements_origin_idx'`);
+  if (!Number(ix[0]?.n)) await pool.execute(`ALTER TABLE stock_movements ADD INDEX stock_movements_origin_idx (origin_movement_id)`);
+  await addCol("stock_loans", "reason_code", "VARCHAR(20) NULL");
+  await addCol("stock_loans", "closed_note", "VARCHAR(300) NULL");
+  const [st] = await pool.execute(`SELECT column_type AS t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'stock_loans' AND column_name = 'status'`);
+  if (!String(st[0]?.t ?? "").includes("cancelada")) {
+    await pool.execute(`ALTER TABLE stock_loans MODIFY COLUMN status ENUM('aberta','devolvida','baixada','cancelada') NOT NULL DEFAULT 'aberta'`);
+  }
+}
 
 async function getPool() {
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco indisponível" });
-  return (db as any).$client;
+  const pool = (db as any).$client;
+  if (!codesReady) codesReady = ensureCodes(pool).catch((e) => { codesReady = null; throw e; });
+  await codesReady;
+  return pool;
 }
 
 async function withTx<T>(fn: (conn: any) => Promise<T>): Promise<T> {
@@ -45,6 +88,7 @@ export function parseQuantity(text: any): number | null {
   return isNaN(n) || n <= 0 ? null : n;
 }
 
+const sameBrand = (a: any, b: any) => normName(String(a ?? "")) === normName(String(b ?? ""));
 const normName = (s: string) =>
   (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -72,19 +116,20 @@ async function insertMovement(conn: any, m: {
   productId: number; type: string; quantity: number; fromLocationId?: number | null; toLocationId?: number | null;
   unitCost?: number | null; supplierId?: number | null; purchaseRequestId?: number | null; purchaseRequestItemId?: number | null;
   destinationEquipmentId?: number | null; destinationCollaboratorId?: number | null; destinationNote?: string | null;
-  reason?: string | null; performedBy: number; balanceAfter?: number | null;
+  reason?: string | null; performedBy: number; balanceAfter?: number | null; reasonCode?: string | null; originMovementId?: number | null;
 }) {
   const [res] = await conn.execute(
     `INSERT INTO stock_movements
       (product_id, type, quantity, from_location_id, to_location_id, unit_cost, supplier_id, purchase_request_id,
        purchase_request_item_id, destination_equipment_id, destination_collaborator_id, destination_note, reason,
-       performed_by, balance_after)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       performed_by, balance_after, reason_code, origin_movement_id)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       m.productId, m.type, m.quantity.toFixed(3), m.fromLocationId ?? null, m.toLocationId ?? null,
       m.unitCost != null ? m.unitCost.toFixed(4) : null, m.supplierId ?? null, m.purchaseRequestId ?? null,
       m.purchaseRequestItemId ?? null, m.destinationEquipmentId ?? null, m.destinationCollaboratorId ?? null,
       m.destinationNote ?? null, m.reason ?? null, m.performedBy, m.balanceAfter != null ? m.balanceAfter.toFixed(3) : null,
+      m.reasonCode ?? null, m.originMovementId ?? null,
     ]
   );
   return res.insertId as number;
@@ -102,6 +147,16 @@ async function requireProductAndLocation(conn: any, productId: number, locationI
 }
 
 const qtyInput = z.number().positive("Quantidade deve ser maior que zero");
+
+// Código de barras já usado por outro produto? (a trava final é o índice único do banco)
+async function assertBarcodeFree(conn: any, barcode: string) {
+  const [rows] = await conn.execute(
+    `SELECT p.name, p.sku FROM stock_product_barcodes x JOIN stock_products p ON p.id = x.product_id WHERE x.barcode = ? LIMIT 1`, [barcode]);
+  if (rows[0]) throw new TRPCError({ code: "CONFLICT", message: `Esse código de barras já pertence a "${rows[0].name}" (${rows[0].sku}).` });
+}
+function barcodeWarning(barcode: string): string | null {
+  return eanChecksum(barcode) === false ? "O dígito verificador desse código não confere. Se foi lido pela câmera, confira se leu certo." : null;
+}
 
 // Fator pra converter "1 unidade recebida" em quantidade de estoque. Produto em L ou kg usa o conteúdo por
 // unidade (ex: balde de 20 L); se o conteúdo vier em kg e o estoque for em L (ou o contrário) converte pela
@@ -151,26 +206,103 @@ export const stockRouter = router({
     const pool = await getPool();
     const [rows] = await pool.execute(`
       SELECT p.*, c.name AS categoryName,
+        (SELECT GROUP_CONCAT(x.barcode SEPARATOR ',') FROM stock_product_barcodes x WHERE x.product_id = p.id) AS barcodesText,
         COALESCE((SELECT SUM(b.quantity) FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id WHERE b.product_id = p.id), 0) AS totalQuantity
       FROM stock_products p LEFT JOIN purchase_categories c ON c.id = p.category_id
       ORDER BY p.active DESC, p.name`) as any;
     return (rows as any[]).map(r => ({ ...r, belowMin: num(r.min_stock) > 0 && num(r.totalQuantity) < num(r.min_stock) }));
   }),
   createProduct: moduleProcedure("estoque")
-    .input(z.object({ name: z.string().min(1).max(255), code: z.string().max(50).optional(), brand: z.string().max(100).optional(), tracksWeight: z.boolean().optional(), densityKgL: z.number().positive().nullable().optional(), unit: z.string().min(1).max(20).default("un"), categoryId: z.number().nullable().optional(), minStock: z.number().min(0).default(0), notes: z.string().optional() }))
+    .input(z.object({ barcode: z.string().max(64).optional(), packQty: z.number().positive().optional(), name: z.string().min(1).max(255), code: z.string().max(50).optional(), brand: z.string().trim().min(1, "Informe a marca do produto").max(100), tracksWeight: z.boolean().optional(), densityKgL: z.number().positive().nullable().optional(), unit: z.string().min(1).max(20).default("un"), categoryId: z.number().nullable().optional(), minStock: z.number().min(0).default(0), notes: z.string().optional() }))
+    .mutation(async ({ input, ctx }) => {
+      await getPool();
+      const barcode = normalizeScan(input.barcode);
+      return withTx(async (conn) => {
+        const [dup] = await conn.execute(`SELECT id, name, brand FROM stock_products`);
+        const exists = (dup as any[]).find(p => normName(p.name) === normName(input.name) && sameBrand(p.brand, input.brand));
+        if (exists) throw new TRPCError({ code: "CONFLICT", message: `Já existe o produto "${exists.name}" da marca ${exists.brand || "(sem marca)"}. Para o mesmo nome, use outra marca.` });
+        if (barcode) await assertBarcodeFree(conn, barcode);
+        const [r] = await conn.execute(`INSERT INTO stock_products (name, code, brand, tracks_weight, density_kg_l, unit, category_id, min_stock, notes) VALUES (?,?,?,?,?,?,?,?,?)`,
+          [input.name.trim(), input.code || null, input.brand?.trim() || null, input.tracksWeight ? 1 : 0, input.tracksWeight && input.densityKgL ? input.densityKgL.toFixed(3) : null, input.unit, input.categoryId ?? null, input.minStock.toFixed(3), input.notes ?? null]);
+        if (barcode) {
+          await conn.execute(`INSERT INTO stock_product_barcodes (product_id, barcode, kind, pack_qty, created_by) VALUES (?,?,?,?,?)`,
+            [r.insertId, barcode, eanChecksum(barcode) === null ? "interno" : "ean", (input.packQty ?? 1).toFixed(3), ctx.user.id]);
+        }
+        return { id: r.insertId, warning: barcode ? barcodeWarning(barcode) : null };
+      });
+    }),
+
+  // ───────── SKU / código de barras ─────────
+  // Resolve o que foi lido (código de barras, SKU ou código do fornecedor) para o produto.
+  findByCode: moduleProcedure("estoque", "compras")
+    .input(z.object({ code: z.string().min(1).max(64) }))
+    .query(async ({ input }) => {
+      const pool = await getPool();
+      const code = normalizeScan(input.code);
+      const base = `SELECT p.id, p.name, p.sku, p.unit, p.brand, p.active, p.tracks_weight AS tracksWeight,
+          COALESCE((SELECT SUM(b.quantity) FROM stock_balances b WHERE b.product_id = p.id), 0) AS totalQuantity`;
+      const [byBarcode] = await pool.execute(`${base}, x.pack_qty AS packQty FROM stock_product_barcodes x JOIN stock_products p ON p.id = x.product_id WHERE x.barcode = ? LIMIT 1`, [code]) as any;
+      if (byBarcode[0]) return { code, matchedBy: "barcode" as const, product: { ...byBarcode[0], packQty: num(byBarcode[0].packQty) || 1 } };
+      const skuId = idFromSku(code);
+      if (skuId) {
+        const [bySku] = await pool.execute(`${base}, 1 AS packQty FROM stock_products p WHERE p.id = ? LIMIT 1`, [skuId]) as any;
+        if (bySku[0]) return { code, matchedBy: "sku" as const, product: bySku[0] };
+      }
+      const [bySupplier] = await pool.execute(`${base}, 1 AS packQty FROM stock_products p WHERE UPPER(TRIM(p.code)) = ? ORDER BY p.active DESC, p.id LIMIT 2`, [code]) as any;
+      if (bySupplier.length === 1) return { code, matchedBy: "supplierCode" as const, product: bySupplier[0] };
+      return { code, matchedBy: null, product: null, ambiguous: bySupplier.length > 1 };
+    }),
+
+  listBarcodes: moduleProcedure("estoque", "compras")
+    .input(z.object({ productId: z.number() }))
+    .query(async ({ input }) => {
+      const pool = await getPool();
+      const [rows] = await pool.execute(`SELECT id, barcode, kind, pack_qty AS packQty, created_at AS createdAt FROM stock_product_barcodes WHERE product_id = ? ORDER BY id`, [input.productId]) as any;
+      return (rows as any[]).map(r => ({ ...r, packQty: num(r.packQty) }));
+    }),
+
+  addBarcode: moduleProcedure("estoque")
+    .input(z.object({ productId: z.number(), barcode: z.string().min(1).max(64), packQty: z.number().positive().max(100000).default(1) }))
+    .mutation(async ({ input, ctx }) => {
+      await getPool();
+      const barcode = normalizeScan(input.barcode);
+      if (!barcode) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o código de barras." });
+      if (idFromSku(barcode)) throw new TRPCError({ code: "BAD_REQUEST", message: "Esse formato é reservado ao SKU interno (BT-000000). Use o código impresso na embalagem." });
+      return withTx(async (conn) => {
+        const [p] = await conn.execute(`SELECT id FROM stock_products WHERE id = ? FOR UPDATE`, [input.productId]);
+        if (!p[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Produto não encontrado" });
+        await assertBarcodeFree(conn, barcode);
+        await conn.execute(`INSERT INTO stock_product_barcodes (product_id, barcode, kind, pack_qty, created_by) VALUES (?,?,?,?,?)`,
+          [input.productId, barcode, eanChecksum(barcode) === null ? "interno" : "ean", input.packQty.toFixed(3), ctx.user.id]);
+        return { warning: barcodeWarning(barcode) };
+      });
+    }),
+
+  removeBarcode: moduleProcedure("estoque")
+    .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
       const pool = await getPool();
-      const [dup] = await pool.execute(`SELECT id, name FROM stock_products`) as any;
-      const exists = (dup as any[]).find(p => normName(p.name) === normName(input.name));
-      if (exists) throw new TRPCError({ code: "CONFLICT", message: `Já existe o produto "${exists.name}" no catálogo.` });
-      const [r] = await pool.execute(`INSERT INTO stock_products (name, code, brand, tracks_weight, density_kg_l, unit, category_id, min_stock, notes) VALUES (?,?,?,?,?,?,?,?,?)`,
-        [input.name.trim(), input.code || null, input.brand?.trim() || null, input.tracksWeight ? 1 : 0, input.tracksWeight && input.densityKgL ? input.densityKgL.toFixed(3) : null, input.unit, input.categoryId ?? null, input.minStock.toFixed(3), input.notes ?? null]);
-      return { id: r.insertId };
+      await pool.execute(`DELETE FROM stock_product_barcodes WHERE id = ?`, [input.id]);
+      return { success: true };
+    }),
+
+  // Aviso de produto parecido já cadastrado (antes de criar um duplicado).
+  similarProducts: moduleProcedure("estoque")
+    .input(z.object({ name: z.string().max(255), excludeId: z.number().optional() }))
+    .query(async ({ input }) => {
+      const pool = await getPool();
+      const [rows] = await pool.execute(`SELECT id, name, sku FROM stock_products`) as any;
+      const found = similarNames(input.name, (rows as any[]).filter(r => r.id !== input.excludeId));
+      const bySku = new Map((rows as any[]).map(r => [r.id, r.sku]));
+      return found.map(f => ({ ...f, sku: bySku.get(f.id) as string }));
     }),
   updateProduct: moduleProcedure("estoque")
     .input(z.object({ id: z.number(), name: z.string().min(1).max(255), code: z.string().max(50).optional(), brand: z.string().max(100).optional(), tracksWeight: z.boolean().optional(), densityKgL: z.number().positive().nullable().optional(), unit: z.string().min(1).max(20), categoryId: z.number().nullable().optional(), minStock: z.number().min(0), notes: z.string().optional(), active: z.boolean().optional() }))
     .mutation(async ({ input }) => {
       const pool = await getPool();
+      const [others] = await pool.execute(`SELECT id, name, brand FROM stock_products WHERE id <> ?`, [input.id]) as any;
+      const clash = (others as any[]).find(p => normName(p.name) === normName(input.name) && sameBrand(p.brand, input.brand));
+      if (clash) throw new TRPCError({ code: "CONFLICT", message: `Já existe "${clash.name}" da marca ${clash.brand || "(sem marca)"}.` });
       await pool.execute(`UPDATE stock_products SET name=?, code=?, brand=?, tracks_weight=COALESCE(?, tracks_weight), density_kg_l=?, unit=?, category_id=?, min_stock=?, notes=?, active=COALESCE(?, active) WHERE id=?`,
         [input.name.trim(), input.code || null, input.brand?.trim() || null, input.tracksWeight === undefined ? null : (input.tracksWeight ? 1 : 0), input.tracksWeight === false || !input.densityKgL ? null : input.densityKgL.toFixed(3), input.unit, input.categoryId ?? null, input.minStock.toFixed(3), input.notes ?? null, input.active === undefined ? null : (input.active ? 1 : 0), input.id]);
       return { success: true };
@@ -241,7 +373,8 @@ export const stockRouter = router({
       if (input?.productId) { where.push("b.product_id = ?"); params.push(input.productId); }
       if (input?.locationId) { where.push("b.location_id = ?"); params.push(input.locationId); }
       const [rows] = await pool.execute(`
-        SELECT b.product_id AS productId, b.location_id AS locationId, b.quantity, p.name AS productName, p.unit, p.code,
+        SELECT b.product_id AS productId, b.location_id AS locationId, b.quantity, CONCAT(p.name, IF(p.brand IS NULL OR p.brand = '', '', CONCAT(' · ', p.brand))) AS productName, p.unit, p.code, p.sku,
+               (SELECT GROUP_CONCAT(x.barcode SEPARATOR ',') FROM stock_product_barcodes x WHERE x.product_id = p.id) AS barcodesText,
                p.min_stock AS minStock, c.name AS categoryName, l.name AS locationName, l.type AS locationType
         FROM stock_balances b JOIN stock_products p ON p.id = b.product_id JOIN stock_locations l ON l.id = b.location_id
         LEFT JOIN purchase_categories c ON c.id = p.category_id
@@ -267,8 +400,13 @@ export const stockRouter = router({
       const [rows] = await pool.execute(`
         SELECT m.id, m.product_id AS productId, m.type, m.quantity, m.unit_cost AS unitCost, m.balance_after AS balanceAfter,
                m.reason, m.destination_note AS destinationNote, m.created_at AS createdAt,
+               m.reason_code AS reasonCode, m.origin_movement_id AS originMovementId,
+               (SELECT COUNT(*) FROM stock_movements e WHERE e.origin_movement_id = m.id AND e.type = 'estorno') AS reversedCount,
+               COALESCE((SELECT SUM(d.quantity) FROM stock_movements d WHERE d.origin_movement_id = m.id AND d.type = 'devolucao'), 0) AS returnedQty,
+               (SELECT COUNT(*) FROM stock_loans sl WHERE sl.return_movement_id = m.id OR sl.exit_movement_id = m.id) AS isLoanConsumption,
+               m.from_location_id AS fromLocationId, m.to_location_id AS toLocationId,
                m.purchase_request_id AS purchaseRequestId, pr.title AS purchaseRequestTitle,
-               p.name AS productName, p.unit, lf.name AS fromLocationName, lt.name AS toLocationName,
+               CONCAT(p.name, IF(p.brand IS NULL OR p.brand = '', '', CONCAT(' · ', p.brand))) AS productName, p.unit, lf.name AS fromLocationName, lt.name AS toLocationName,
                COALESCE((SELECT c.name FROM collaborators c WHERE c.user_id = m.performed_by ORDER BY c.id LIMIT 1), pu.name) AS performedByName,
                dc.name AS destinationCollaboratorName, de.name AS destinationEquipmentName, s.company_name AS supplierName
         FROM stock_movements m
@@ -402,6 +540,7 @@ export const stockRouter = router({
       productId: z.number().optional(),
       newProductName: z.string().min(1).max(255).optional(),
       newProductUnit: z.string().min(1).max(20).optional(),
+      newProductBrand: z.string().max(100).optional(),
       newProductCategoryId: z.number().nullable().optional(),
       locationId: z.number(),
       quantity: qtyInput,
@@ -412,17 +551,23 @@ export const stockRouter = router({
       if (!input.productId && !input.newProductName?.trim()) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Selecione um produto do catálogo ou informe o nome de um novo." });
       }
+      if (!input.productId && !input.newProductBrand?.trim()) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a marca do produto novo." });
+      }
+      if (!input.productId && !(input.unitCost != null && input.unitCost > 0)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o custo unitário do produto novo (maior que zero)." });
+      }
       return withTx(async (conn) => {
         let productId = input.productId ?? null;
         if (!productId) {
           const name = input.newProductName!.trim();
-          const [existing] = await conn.execute(`SELECT id, name FROM stock_products`);
-          const dup = (existing as any[]).find(p => normName(p.name) === normName(name));
+          const [existing] = await conn.execute(`SELECT id, name, brand FROM stock_products`);
+          const dup = (existing as any[]).find(p => normName(p.name) === normName(name) && sameBrand(p.brand, input.newProductBrand));
           if (dup) {
             productId = dup.id;
           } else {
-            const [r] = await conn.execute(`INSERT INTO stock_products (name, unit, category_id) VALUES (?,?,?)`,
-              [name, input.newProductUnit?.trim() || "un", input.newProductCategoryId ?? null]);
+            const [r] = await conn.execute(`INSERT INTO stock_products (name, brand, unit, category_id) VALUES (?,?,?,?)`,
+              [name, input.newProductBrand!.trim(), input.newProductUnit?.trim() || "un", input.newProductCategoryId ?? null]);
             productId = r.insertId;
           }
         }
@@ -447,9 +592,13 @@ export const stockRouter = router({
       destinationCollaboratorId: z.number().nullable().optional(),
       destinationNote: z.string().max(255).optional(),
       reason: z.string().optional(),
+      reasonCode: z.enum(MOTIVOS_SAIDA_CODES, { required_error: "Escolha o motivo da saída" }),
       grossWeightOut: z.number().positive().optional(),
     }))
     .mutation(async ({ input, ctx }) => {
+      if (input.reasonCode === "outro" && (input.reason || "").trim().length < 3) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Motivo \"Outro\": descreva o motivo nos detalhes." });
+      }
       if (!input.destinationEquipmentId && !input.destinationCollaboratorId && !(input.destinationNote || "").trim()) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Informe pra onde/quem levou o item (equipamento, colaborador ou destino)." });
       }
@@ -459,17 +608,29 @@ export const stockRouter = router({
         const tracksWeight = !!pw[0]?.tracks_weight;
         const balance = await lockBalance(conn, input.productId, input.locationId);
 
-        // Produto por peso (líquido/pasta): só registra a retirada com o peso na balança. O estoque só baixa
-        // na devolução, pelo que foi consumido (peso na saída − peso na devolução).
+        // Produto por peso (líquido/pasta): baixa AGORA a quantidade retirada (ex.: 20 L do balde) e abre uma retirada
+        // com o peso da balança. Na devolução, pelo peso, o que sobrou volta ao saldo; o consumo é o que ficou baixado.
         if (tracksWeight) {
           if (!input.grossWeightOut) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o peso na balança na saída." });
+          if (!input.quantity) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a quantidade retirada (na unidade do estoque, ex.: 20 L do balde)." });
           if (balance <= 1e-9) throw new TRPCError({ code: "BAD_REQUEST", message: "Sem saldo desse produto nesse local." });
+          if (input.quantity > balance + 1e-9) throw new TRPCError({ code: "BAD_REQUEST", message: `Saldo insuficiente nesse local (disponível: ${balance}).` });
+          const newBalance = balance - input.quantity;
           const [r] = await conn.execute(
-            `INSERT INTO stock_loans (product_id, location_id, gross_weight_out, destination_collaborator_id, destination_equipment_id, destination_note, reason, created_by)
-             VALUES (?,?,?,?,?,?,?,?)`,
-            [input.productId, input.locationId, input.grossWeightOut.toFixed(3), input.destinationCollaboratorId ?? null,
-             input.destinationEquipmentId ?? null, input.destinationNote?.trim() || null, input.reason ?? null, ctx.user.id]);
-          return { id: r.insertId as number, balanceAfter: balance };
+            `INSERT INTO stock_loans (product_id, location_id, gross_weight_out, quantity_taken, destination_collaborator_id, destination_equipment_id, destination_note, reason, created_by, reason_code)
+             VALUES (?,?,?,?,?,?,?,?,?,?)`,
+            [input.productId, input.locationId, input.grossWeightOut.toFixed(3), input.quantity.toFixed(3), input.destinationCollaboratorId ?? null,
+             input.destinationEquipmentId ?? null, input.destinationNote?.trim() || null, input.reason ?? null, ctx.user.id, input.reasonCode]);
+          await setBalance(conn, input.productId, input.locationId, newBalance);
+          const movId = await insertMovement(conn, {
+            productId: input.productId, type: "saida", quantity: input.quantity, fromLocationId: input.locationId,
+            destinationEquipmentId: input.destinationEquipmentId, destinationCollaboratorId: input.destinationCollaboratorId,
+            destinationNote: input.destinationNote?.trim() || null, reasonCode: input.reasonCode,
+            reason: `Retirada por peso #${r.insertId} (saiu ${input.grossWeightOut} kg na balança)${input.reason ? `: ${input.reason}` : ""}`,
+            performedBy: ctx.user.id, balanceAfter: newBalance,
+          });
+          await conn.execute(`UPDATE stock_loans SET exit_movement_id = ? WHERE id = ?`, [movId, r.insertId]);
+          return { id: r.insertId as number, balanceAfter: newBalance };
         }
 
         if (!input.quantity) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a quantidade." });
@@ -481,7 +642,7 @@ export const stockRouter = router({
         const id = await insertMovement(conn, {
           productId: input.productId, type: "saida", quantity: input.quantity, fromLocationId: input.locationId,
           destinationEquipmentId: input.destinationEquipmentId, destinationCollaboratorId: input.destinationCollaboratorId,
-          destinationNote: input.destinationNote?.trim() || null, reason: input.reason ?? null,
+          destinationNote: input.destinationNote?.trim() || null, reason: input.reason ?? null, reasonCode: input.reasonCode,
           performedBy: ctx.user.id, balanceAfter: newBalance,
         });
         return { id, balanceAfter: newBalance };
@@ -490,16 +651,19 @@ export const stockRouter = router({
 
   // Retiradas de produtos controlados por peso (líquidos/pastas), em aberto ou já devolvidas.
   loans: moduleProcedure("estoque")
-    .input(z.object({ status: z.enum(["aberta", "devolvida"]).optional(), productId: z.number().optional() }).optional())
+    .input(z.object({ status: z.enum(["aberta", "devolvida", "cancelada"]).optional(), productId: z.number().optional() }).optional())
     .query(async ({ input }) => {
       const pool = await getPool();
       const where: string[] = []; const params: any[] = [];
-      if (input?.status) { where.push("l.status = ?"); params.push(input.status); }
+      if (input?.status === "aberta") where.push("l.status = 'aberta'");
+      else if (input?.status === "devolvida") where.push("l.status IN ('devolvida','baixada')");
+      else if (input?.status === "cancelada") where.push("l.status = 'cancelada'");
       if (input?.productId) { where.push("l.product_id = ?"); params.push(input.productId); }
       const [rows] = await pool.execute(`
         SELECT l.id, l.product_id AS productId, l.location_id AS locationId,
                l.gross_weight_out AS grossWeightOut, l.status, l.gross_weight_in AS grossWeightIn, l.consumed, l.consumed_stock AS consumedStock, p.density_kg_l AS densityKgL,
-               l.created_at AS createdAt, l.returned_at AS returnedAt, p.name AS productName, p.unit,
+               l.created_at AS createdAt, l.returned_at AS returnedAt, CONCAT(p.name, IF(p.brand IS NULL OR p.brand = '', '', CONCAT(' · ', p.brand))) AS productName, p.unit,
+               l.reason_code AS reasonCode, l.closed_note AS closedNote, l.created_by AS createdById, l.quantity_taken AS quantityTaken, l.exit_movement_id AS exitMovementId, DATEDIFF(NOW(), l.created_at) AS ageDays, l.reason AS reason,
                loc.name AS locationName,
                COALESCE((SELECT c.name FROM collaborators c WHERE c.user_id = l.created_by ORDER BY c.id LIMIT 1), cu.name) AS createdByName,
                COALESCE((SELECT c.name FROM collaborators c WHERE c.user_id = l.returned_by ORDER BY c.id LIMIT 1), ru.name) AS returnedByName,
@@ -537,6 +701,31 @@ export const stockRouter = router({
         const density = num(dp[0]?.density_kg_l);
         const unitLabel = dp[0]?.unit || "kg";
         const used = density > 0 ? Number((usedKg / density).toFixed(3)) : usedKg;
+        // Retirada nova (já baixou a quantidade retirada): o que NÃO foi consumido volta ao saldo
+        if (loan.exit_movement_id) {
+          const taken = num(loan.quantity_taken);
+          if (used > taken + 1e-6) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: `O consumo calculado (${used.toFixed(3)} ${unitLabel}) passa da quantidade retirada (${taken} ${unitLabel}). Confira os pesos.` });
+          }
+          const remaining = Math.round((taken - used) * 1000) / 1000;
+          const bal = await lockBalance(conn, loan.product_id, loan.location_id);
+          let backId: number | null = null;
+          let after = bal;
+          if (remaining > 1e-9) {
+            after = bal + remaining;
+            await setBalance(conn, loan.product_id, loan.location_id, after);
+            backId = await insertMovement(conn, {
+              productId: loan.product_id, type: "devolucao", quantity: remaining, toLocationId: loan.location_id,
+              destinationEquipmentId: loan.destination_equipment_id, destinationCollaboratorId: loan.destination_collaborator_id, destinationNote: loan.destination_note,
+              reason: `Devolução da retirada #${loan.id}: voltaram ${remaining} ${unitLabel} (saiu ${out} kg, voltou ${input.grossWeightIn} kg na balança; consumo ${usedKg.toFixed(3)} kg)`,
+              performedBy: ctx.user.id, balanceAfter: after, originMovementId: loan.exit_movement_id,
+            });
+          }
+          await conn.execute(
+            `UPDATE stock_loans SET status = 'devolvida', gross_weight_in = ?, consumed = ?, consumed_stock = ?, return_movement_id = ?, returned_by = ?, returned_at = NOW() WHERE id = ?`,
+            [input.grossWeightIn.toFixed(3), usedKg.toFixed(3), used.toFixed(3), backId, ctx.user.id, loan.id]);
+          return { consumed: used, consumedKg: usedKg, unit: unitLabel, balanceAfter: after, returned: remaining };
+        }
         const balance = await lockBalance(conn, loan.product_id, loan.location_id);
         if (used > balance + 1e-9) {
           throw new TRPCError({ code: "BAD_REQUEST", message: `Consumo (${used.toFixed(3)} ${unitLabel}) maior que o saldo do local (${balance}). Confira os pesos ou ajuste o estoque.` });
@@ -549,7 +738,7 @@ export const stockRouter = router({
           movId = await insertMovement(conn, {
             productId: loan.product_id, type: "saida", quantity: used, fromLocationId: loan.location_id,
             destinationEquipmentId: loan.destination_equipment_id, destinationCollaboratorId: loan.destination_collaborator_id,
-            destinationNote: loan.destination_note, reason: `Consumo da retirada #${loan.id} (saiu ${out} kg, voltou ${input.grossWeightIn} kg = ${usedKg.toFixed(3)} kg${density > 0 ? ` ÷ ${density} kg/L` : ""})${loan.reason ? " — " + loan.reason : ""}`,
+            destinationNote: loan.destination_note, reasonCode: loan.reason_code ?? null, reason: `Consumo da retirada #${loan.id} (saiu ${out} kg, voltou ${input.grossWeightIn} kg = ${usedKg.toFixed(3)} kg${density > 0 ? ` ÷ ${density} kg/L` : ""})${loan.reason ? " — " + loan.reason : ""}`,
             performedBy: ctx.user.id, balanceAfter: newBalance,
           });
         }
@@ -557,6 +746,150 @@ export const stockRouter = router({
           `UPDATE stock_loans SET status = 'devolvida', gross_weight_in = ?, consumed = ?, consumed_stock = ?, return_movement_id = ?, returned_by = ?, returned_at = NOW() WHERE id = ?`,
           [input.grossWeightIn.toFixed(3), usedKg.toFixed(3), used.toFixed(3), movId, ctx.user.id, loan.id]);
         return { consumed: used, consumedKg: usedKg, unit: unitLabel, balanceAfter: newBalance };
+      });
+    }),
+
+  // ───────── Estorno (responsável): desfaz um movimento com outro movimento oposto, ligado ao original ─────────
+  reverseMovement: moduleProcedure("estoque-responsavel")
+    .input(z.object({ movementId: z.number(), reason: z.string().trim().min(3, "Informe o motivo do estorno").max(500) }))
+    .mutation(async ({ input, ctx }) => {
+      return withTx(async (conn) => {
+        const [ms] = await conn.execute(`SELECT * FROM stock_movements WHERE id = ? FOR UPDATE`, [input.movementId]);
+        const m = ms[0];
+        if (!m) throw new TRPCError({ code: "NOT_FOUND", message: "Movimento não encontrado" });
+        if (m.purchase_request_id) throw new TRPCError({ code: "BAD_REQUEST", message: "Entrada de compra se corrige na própria solicitação de compra." });
+        const [loanRow] = await conn.execute(`SELECT id FROM stock_loans WHERE return_movement_id = ? OR exit_movement_id = ? LIMIT 1`, [m.id, m.id]);
+        if (loanRow[0]) throw new TRPCError({ code: "BAD_REQUEST", message: "Esse movimento pertence a uma retirada por peso. Use a devolução, o cancelamento ou, se o saldo estiver errado, um ajuste." });
+        const plan = planoEstorno({ type: m.type, quantity: num(m.quantity), fromLocationId: m.from_location_id, toLocationId: m.to_location_id });
+        if ("erro" in plan) throw new TRPCError({ code: "BAD_REQUEST", message: plan.erro });
+        const [done] = await conn.execute(`SELECT type FROM stock_movements WHERE origin_movement_id = ? AND type IN ('estorno','devolucao')`, [m.id]);
+        if ((done as any[]).some(x => x.type === "estorno")) throw new TRPCError({ code: "BAD_REQUEST", message: "Esse movimento já foi estornado." });
+        if ((done as any[]).some(x => x.type === "devolucao")) throw new TRPCError({ code: "BAD_REQUEST", message: "Essa saída já tem devolução. Estorne a devolução antes." });
+        const qty = num(m.quantity);
+        const ids = [plan.from, plan.to].filter((x): x is number => !!x).sort((a, b) => a - b);
+        const bal: Record<number, number> = {};
+        for (const lid of ids) bal[lid] = await lockBalance(conn, m.product_id, lid);
+        let after = 0;
+        if (plan.from) {
+          if (qty > bal[plan.from] + 1e-9) throw new TRPCError({ code: "BAD_REQUEST", message: `Saldo insuficiente para estornar (disponível: ${bal[plan.from]}). O item já foi usado.` });
+          after = bal[plan.from] - qty;
+          await setBalance(conn, m.product_id, plan.from, after);
+        }
+        if (plan.to) {
+          after = bal[plan.to] + qty;
+          await setBalance(conn, m.product_id, plan.to, after);
+        }
+        const id = await insertMovement(conn, {
+          productId: m.product_id, type: "estorno", quantity: qty, fromLocationId: plan.from, toLocationId: plan.to,
+          reason: `Estorno do movimento #${m.id}: ${input.reason}`, performedBy: ctx.user.id, balanceAfter: after, originMovementId: m.id,
+        });
+        return { id };
+      });
+    }),
+
+  // ───────── Devolução de produto comum: volta ao estoque ligada à saída original ─────────
+  returnExit: moduleProcedure("estoque")
+    .input(z.object({ movementId: z.number(), quantity: qtyInput, locationId: z.number().optional(), reason: z.string().trim().max(500).optional() }))
+    .mutation(async ({ input, ctx }) => {
+      return withTx(async (conn) => {
+        const [ms] = await conn.execute(`SELECT * FROM stock_movements WHERE id = ? FOR UPDATE`, [input.movementId]);
+        const m = ms[0];
+        if (!m) throw new TRPCError({ code: "NOT_FOUND", message: "Saída não encontrada" });
+        if (m.type !== "saida") throw new TRPCError({ code: "BAD_REQUEST", message: "Só se devolve uma saída." });
+        const [loanRow] = await conn.execute(`SELECT id FROM stock_loans WHERE return_movement_id = ? OR exit_movement_id = ? LIMIT 1`, [m.id, m.id]);
+        if (loanRow[0]) throw new TRPCError({ code: "BAD_REQUEST", message: "Produto controlado por peso devolve pela aba Devoluções." });
+        const [rel] = await conn.execute(`SELECT type, quantity FROM stock_movements WHERE origin_movement_id = ? AND type IN ('estorno','devolucao')`, [m.id]);
+        if ((rel as any[]).some(x => x.type === "estorno")) throw new TRPCError({ code: "BAD_REQUEST", message: "Essa saída já foi estornada." });
+        const jaDevolvido = (rel as any[]).filter(x => x.type === "devolucao").reduce((a, x) => a + num(x.quantity), 0);
+        const restante = restanteDevolvivel(num(m.quantity), jaDevolvido);
+        if (input.quantity > restante + 1e-9) throw new TRPCError({ code: "BAD_REQUEST", message: `Só dá para devolver até ${restante} dessa saída.` });
+        const loc = input.locationId ?? m.from_location_id;
+        await requireProductAndLocation(conn, m.product_id, [loc]);
+        const balance = await lockBalance(conn, m.product_id, loc);
+        const after = balance + input.quantity;
+        await setBalance(conn, m.product_id, loc, after);
+        const id = await insertMovement(conn, {
+          productId: m.product_id, type: "devolucao", quantity: input.quantity, toLocationId: loc,
+          destinationEquipmentId: m.destination_equipment_id, destinationCollaboratorId: m.destination_collaborator_id, destinationNote: m.destination_note,
+          reason: `Devolução da saída #${m.id}${input.reason ? `: ${input.reason}` : ""}`, performedBy: ctx.user.id, balanceAfter: after, originMovementId: m.id,
+        });
+        return { id, remaining: restanteDevolvivel(restante, input.quantity) };
+      });
+    }),
+
+  // ───────── Cancelar retirada lançada por engano (não mexe no saldo e não conta como baixa) ─────────
+  // Responsável/admin cancelam qualquer retirada em aberto; quem lançou cancela a própria em até 24 h.
+  cancelLoan: moduleProcedure("estoque")
+    .input(z.object({ loanId: z.number(), reason: z.string().trim().min(3, "Informe o motivo do cancelamento").max(300) }))
+    .mutation(async ({ input, ctx }) => {
+      const perms = ctx.user.role === "admin" ? { modules: null } : await resolveUserPermissions(ctx.user.id, ctx.user.role);
+      const isResp = perms.modules === null || perms.modules.includes("estoque-responsavel");
+      return withTx(async (conn) => {
+        const [ls] = await conn.execute(`SELECT *, TIMESTAMPDIFF(HOUR, created_at, NOW()) AS horas FROM stock_loans WHERE id = ? FOR UPDATE`, [input.loanId]);
+        const loan = ls[0];
+        if (!loan) throw new TRPCError({ code: "NOT_FOUND", message: "Retirada não encontrada" });
+        if (loan.status !== "aberta") throw new TRPCError({ code: "BAD_REQUEST", message: "Só dá para cancelar uma retirada ainda em aberto." });
+        if (!isResp && !(loan.created_by === ctx.user.id && num(loan.horas) < 24)) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Só o responsável pelo estoque cancela retirada de outra pessoa ou com mais de 24 horas." });
+        }
+        if (loan.exit_movement_id) {
+          const taken = num(loan.quantity_taken);
+          const bal = await lockBalance(conn, loan.product_id, loan.location_id);
+          await setBalance(conn, loan.product_id, loan.location_id, bal + taken);
+          await insertMovement(conn, {
+            productId: loan.product_id, type: "estorno", quantity: taken, toLocationId: loan.location_id,
+            reason: `Cancelamento da retirada #${loan.id}: ${input.reason}`, performedBy: ctx.user.id, balanceAfter: bal + taken, originMovementId: loan.exit_movement_id,
+          });
+        }
+        await conn.execute(`UPDATE stock_loans SET status = 'cancelada', returned_by = ?, returned_at = NOW(), closed_note = ? WHERE id = ?`, [ctx.user.id, input.reason, loan.id]);
+        return { success: true };
+      });
+    }),
+
+  // ───────── Baixa de retirada por peso que não voltou (responsável) ─────────
+  writeOffLoan: moduleProcedure("estoque-responsavel")
+    .input(z.object({ loanId: z.number(), consumedQuantity: z.number().min(0), reason: z.string().trim().min(3, "Informe o motivo da baixa").max(300) }))
+    .mutation(async ({ input, ctx }) => {
+      return withTx(async (conn) => {
+        const [ls] = await conn.execute(`SELECT * FROM stock_loans WHERE id = ? FOR UPDATE`, [input.loanId]);
+        const loan = ls[0];
+        if (!loan) throw new TRPCError({ code: "NOT_FOUND", message: "Retirada não encontrada" });
+        if (loan.status !== "aberta") throw new TRPCError({ code: "BAD_REQUEST", message: "Essa retirada já foi encerrada." });
+        if (loan.exit_movement_id) {
+          const taken = num(loan.quantity_taken);
+          if (input.consumedQuantity > taken + 1e-9) throw new TRPCError({ code: "BAD_REQUEST", message: `Maior que a quantidade retirada (${taken}).` });
+          const remaining = Math.round((taken - input.consumedQuantity) * 1000) / 1000;
+          let backId: number | null = null;
+          if (remaining > 1e-9) {
+            const bal = await lockBalance(conn, loan.product_id, loan.location_id);
+            await setBalance(conn, loan.product_id, loan.location_id, bal + remaining);
+            backId = await insertMovement(conn, {
+              productId: loan.product_id, type: "devolucao", quantity: remaining, toLocationId: loan.location_id,
+              destinationEquipmentId: loan.destination_equipment_id, destinationCollaboratorId: loan.destination_collaborator_id, destinationNote: loan.destination_note,
+              reason: `Baixa da retirada #${loan.id}: ${input.reason} (voltaram ${remaining} ao estoque)`, performedBy: ctx.user.id, balanceAfter: bal + remaining, originMovementId: loan.exit_movement_id,
+            });
+          }
+          await conn.execute(
+            `UPDATE stock_loans SET status = 'baixada', consumed_stock = ?, return_movement_id = ?, returned_by = ?, returned_at = NOW(), closed_note = ? WHERE id = ?`,
+            [input.consumedQuantity.toFixed(3), backId, ctx.user.id, input.reason, loan.id]);
+          return { success: true };
+        }
+        let movId: number | null = null;
+        if (input.consumedQuantity > 1e-9) {
+          const balance = await lockBalance(conn, loan.product_id, loan.location_id);
+          if (input.consumedQuantity > balance + 1e-9) throw new TRPCError({ code: "BAD_REQUEST", message: `Quantidade maior que o saldo do local (${balance}).` });
+          const after = balance - input.consumedQuantity;
+          await setBalance(conn, loan.product_id, loan.location_id, after);
+          movId = await insertMovement(conn, {
+            productId: loan.product_id, type: "saida", quantity: input.consumedQuantity, fromLocationId: loan.location_id,
+            destinationEquipmentId: loan.destination_equipment_id, destinationCollaboratorId: loan.destination_collaborator_id, destinationNote: loan.destination_note,
+            reasonCode: loan.reason_code ?? null, reason: `Baixa sem devolução da retirada #${loan.id}: ${input.reason}`, performedBy: ctx.user.id, balanceAfter: after,
+          });
+        }
+        await conn.execute(
+          `UPDATE stock_loans SET status = 'baixada', consumed_stock = ?, return_movement_id = ?, returned_by = ?, returned_at = NOW(), closed_note = ? WHERE id = ?`,
+          [input.consumedQuantity.toFixed(3), movId, ctx.user.id, input.reason, loan.id]);
+        return { success: true };
       });
     }),
 
@@ -585,8 +918,8 @@ export const stockRouter = router({
       });
     }),
 
-  // Contagem de inventário: define o saldo real. Só admin, motivo obrigatório; grava a diferença (com sinal).
-  adjust: adminProcedure
+  // Contagem de inventário: define o saldo real. Só o responsável pelo estoque (ou admin), motivo obrigatório; grava a diferença (com sinal).
+  adjust: moduleProcedure("estoque-responsavel")
     .input(z.object({ productId: z.number(), locationId: z.number(), newQuantity: z.number().min(0), reason: z.string().min(3, "Informe o motivo do ajuste") }))
     .mutation(async ({ input, ctx }) => {
       return withTx(async (conn) => {
